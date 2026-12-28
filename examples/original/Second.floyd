@@ -1,0 +1,2170 @@
+
+ /***************/
+/* Das Erbe    */
+/***************/
+
+#include <stdconst.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdlist.floyd>
+#include <stdroom.floyd>
+#include <stdexit.floyd>
+#include <stditem.floyd>
+#include <stderror.floyd>
+
+// neue Aktionen
+
+#define A_ANSWER            100
+#define A_MOVEUNDER         101
+#define A_CLIMB             102
+#define A_CLIMB_DOWN        103
+#define A_MOVE_AWAY         104
+#define A_TAKE_WITH         105
+#define A_LOESCH            106
+#define A_GO_IN             107
+#define A_PRESS             108
+#define A_TURN              109
+#define A_POINT_TO          110
+#define A_FOLLOW            111
+#define A_HELP              112
+#define A_ENTER_ROOM        113
+#define A_MOVE_INCOMPLETE   114
+#define A_MAGICTAKE         115
+#define A_MOVE_AWAY_INCOMPLETE   116
+#define A_CLEAN             117
+#define A_HIT_WITH          118
+
+
+
+verb("#function=answer()",A_ANSWER,0);
+verb("hinauf|rauf",D_UP,0);
+verb("schiebe #noun unter|zu|zum #single",A_MOVEUNDER,0);
+verb("steige|klettere auf #single",A_CLIMB,0);
+verb("steige|klettere vom|von #single",A_CLIMB_DOWN,0);
+verb("steige|klettere vom|von #single herab|herunter|runter",A_CLIMB_DOWN,0);
+verb("schiebe|bewege #noun mit #single weg|beiseite",A_MOVE_AWAY,0);
+verb("schiebe|bewege #noun mit #single weg|beiseite",A_MOVE_AWAY,0);
+verb("entferne #noun mit #single",A_MOVE_AWAY,0);
+verb("schiebe|bewege #noun weg|beiseite",A_MOVE_AWAY_INCOMPLETE,1);
+verb("entferne #noun",A_MOVE_AWAY_INCOMPLETE,1);
+verb("nimm #single mit #single",A_TAKE_WITH,0);
+verb("lösche #noun",A_LOESCH,0);
+verb("steige|klettere in #single",A_GO_IN,0);
+verb("sperre #noun auf",A_UNLOCK,0);
+verb("stecke|stopfe #held in|ins #single",A_DROPINTO,0);
+verb("drücke #single",A_PRESS,0);
+verb("drehe|schalte #single",A_TURN,0);
+verb("zeige|deute auf #single",A_POINT_TO,0);
+verb("folge #topic",A_FOLLOW,1);
+verb("hilfe|info",A_HELP,1);
+verb("gehe hinein|rein",A_ENTER_ROOM,0);
+verb("gehe in|ins #topic",A_ENTER_ROOM,0);
+verb("schiebe|rolle #noun",A_MOVE_INCOMPLETE,1);
+verb("zaubere #noun",A_MAGICTAKE,0);
+verb("putze|poliere|säubere #noun mit #single",A_CLEAN,0);
+verb("schlage mit #single auf #noun",A_HIT_WITH,0);
+
+// stdfunctions
+
+object multiClass;
+
+void question(object x1, string group) {
+  int i;
+  object x2;
+  string s;
+  fetch(x2,x2.has(group) && player.scope(x2),0) {
+    s+=(i<count-1) ? ", " : " oder ";
+    s+=x2.getShort(C_ACC,1);
+    i++;
+    if (i==count) {
+      write("Was meinst du"+s+"?^");
+      multiClass=x1;
+    }
+  }
+  halt(1);
+  halt(3);
+}
+
+
+int answer(object x) {
+  if (multiClass!=NULL) {
+    repeat(multiClass,x);
+    multiClass=NULL;
+  } else {
+    write("Was ist damit?^");
+    halt(1);
+  }
+  return(1);
+}
+
+
+class nirwana:stdroom {
+  setShort("nirgendwo");
+
+}
+
+class auffahrt:stdroom {
+  setShort("-Auffahrt");
+
+
+  void init() {
+
+    addExit(D_UP,freitreppe,auffahrt2freitreppe);
+  }
+
+  void description() {
+    string s;
+
+    if (alfred.room() == freitreppe) {
+      s=" Oben steht ein Diener vor dem Eingang.";
+    }
+
+    setLong("Du befindest dich vor dem Aufgang zur Villa deines Onkels."+s+"^");
+    super.description();
+  }
+
+  // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    walker.leavingDirection="oben";
+    return (freitreppe);
+  }
+}
+
+class auffahrt2freitreppe:stdexit {
+  with(hidden);
+}
+
+class allee:stditem {
+  setShort("-lang* Allee");
+  setLong("Der Fahrweg zurück zur Straße führt durch zwei Reihen großer Eichen,
+  deren Laub in den warmen Farben des Herbsts leuchtet.");
+  with(~takeable,hidden);
+
+  moveto(auffahrt);
+}
+
+
+class eingang:stditem {
+  setShort("+Eingang,Portal,-Doppeltüre,-Tür,-Türe");
+  setLong("Am oberen Ende der Freitreppe führt eine breite Doppeltüre in das Gebäude.");
+  with(~takeable, hidden);
+
+  moveto(auffahrt);
+}
+
+class villa:stditem {
+  setShort("-Villa,+Sitz,Haus");
+  setLong("Onkel Wilhelm wohnte in einer beeindruckenden Villa. Der imposante Bau wird
+  von zwei breiten Türmen eingerahmt, in der Mitte führt eine Treppe hinauf zum Eingang.^");
+
+  with(~takeable, hidden);
+
+  moveto(auffahrt);
+}
+
+class freitreppe:stdroom {
+  setShort("-Freitreppe");
+  setLong("Von der Freitreppe hast du einen guten Überblick über die lange Auffahrt zur Villa.
+       Im Norden führt eine Tür in das Gebäude.");
+
+  void init() {
+    addExit(D_NORTH,halle,freitreppe2halle);
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+     switch (there) {
+       case (auffahrt);
+         next = auffahrt;
+         walker.leavingDirection="unten";
+         break;
+       default;
+         next = halle;
+         walker.leavingDirection="Norden";
+     }
+    return (next);
+  }
+
+}
+
+class halle:stdroom {
+  setShort("-Halle,-Eingangshalle");
+  void description() {
+    string s;
+    s="In der Halle ist alles in gedämpftes Licht getaucht. Dicke Teppiche verschlucken
+       den Schall deiner Schritte. Eine breite, geschwungene Marmortreppe führt in das
+       obere Stockwerk. Im hinteren Teil der Halle erkennst du eine Tür nach Norden.
+       Die Eingangstüre im Süden führt ins Freie. ";
+
+    setLong(s);
+    super.description();
+  }
+
+  void init() {
+    addExit(D_UP,empore,halle2empore);
+    addExit(D_NORTH,kellertreppe,halle2kellertreppe);  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+     switch (there){
+     	case (freitreppe);
+     	case (auffahrt);
+     	  next = freitreppe;
+          walker.leavingDirection="Süden";
+     	  break;
+     	case (kellertreppe);
+     	case (kueche);
+     	case (keller);
+     	case (waschkueche);
+     	  next = kellertreppe;
+          walker.leavingDirection="Norden";
+     	  break;
+     default;
+     	  next = empore;
+          walker.leavingDirection="oben";
+     }
+    return (next);
+  }
+
+}
+
+class dummytuer:stditem {
+  setShort("-Tür,-Türe");
+  with(hidden,detail);
+
+  int onAction(int action) {
+    question(dummytuer,"tuere");
+    return(1);
+  }
+  moveto(halle);
+}
+
+class freitreppe2halle:stdexit {
+  setShort("-Eingangstür,-Eingangstüre,-Doppeltüre,+Eingang,Portal,-Tür,-Türe");
+  with(hidden,tuere,openable,closeable,open);
+
+  void description() {
+    string s;
+
+    s="Die ";
+    if (has(open)) {
+      s=s+"offene ";
+    } else {
+      s=s+"geschlossene ";
+    }
+    s=s+"Eingangstüre ist eine große Doppeltüre aus Holz.";
+    setLong(s);
+  }
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_EXAMINE);
+      case (A_LOOKON);
+        description();
+        super.onAction(action);
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+
+class teppich:stditem {
+  setShort("+Teppich,&Teppiche");
+  setLong("Die Teppiche sind schön anzusehen, noch angenehmer lässt sich darauf gehen.");
+  with(~takeable,hidden);
+
+  moveto(halle);
+}
+
+class sideboard:stditem {
+  setShort("Sideboard");
+  setLong("Das Möbelstück ist gedrungen, als wollte es sich gegen die Marmortreppe behaupten.");
+  with(~takeable,supporter);
+
+  void init() {
+    s_support="steht"; p_support="befinden sich";
+  }
+
+  moveto(halle);
+}
+
+class vase:stditem {
+  setShort("-chinesisch* Vase");
+  with(takeable,open,~closable,~openable);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_EXAMINE);
+        write("Die blau-weisse Vase ist kunstvoll bemalt und scheint sehr wertvoll zu sein. ");
+      case (A_LOOKINTO);
+        if (zettel1.location()==vase){
+          write("Ein Zettel liegt in der Vase.");
+        }
+        // zettel1.with(~hidden);
+        with(container);
+        return(1); break;
+    default;
+        return (super.onAction(action));
+    }
+  }
+
+
+  moveto(sideboard);
+}
+
+class zettel1:stditem {
+  setShort("+klein* Zettel");
+  with(takeable,hidden);
+
+  moveto(vase);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+        with(~hidden);
+        return(super.onAction(action)); break;
+      case (A_READ);
+      case (A_EXAMINE);
+  		write("Auf dem Zettel ist in kunstvollen Lettern zu
+  		       lesen:^   \In Hitze und Glut,^   ein Geheimnis ruht!\^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+
+class halle2kellertreppe:stdexit {
+  setShort("-Hintertür,-Hintertüre");
+  with(hidden,openable,~open,lockable,locked,tuere); // tuere fuer question()
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_OPEN);
+        if (alfred.room() == thomas.room() && has(locked)) {
+        	write("Alfred sagt: \Die Hintertür ist verschlossen und ich darf sie Ihnen
+        	  nicht öffnen.\");
+        } else {
+          super.onAction(action);
+        }
+      return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class kellertreppe:stdroom {
+  setShort("-Kellertreppe");
+  setLong("Die Kellertreppe führt Richtung Süden weiter nach oben zu einer Tür,
+           nach Norden in den Keller.");
+
+  void init() {
+    addExit(D_NORTH,keller,kellertreppe2keller);
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+     switch (there) {
+       case (keller);
+       case (kueche);
+       case (waschkueche);
+         next = keller;
+         walker.leavingDirection="Norden";
+         break;
+      default;
+         next = halle;
+         walker.leavingDirection="Süden";
+     }
+    return (next);
+  }
+
+}
+
+class keller:stdroom {
+  setShort("+Kellergang,+Keller,+Gang");
+  setLong("Der Kellergang ist duster und kahl. Im Süden führt eine Treppe
+           nach oben, nach Osten und Westen geht es in weitere Räume.^");
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+     switch (there) {
+       case (kueche);
+         next = kueche;
+         walker.leavingDirection="Osten";
+         break;
+       case (waschkueche);
+         next = waschkueche;
+         walker.leavingDirection="Westen";
+         break;
+      default;
+         next = kellertreppe;
+         walker.leavingDirection="Süden";
+     }
+    return (next);
+  }
+}
+
+class kellertreppe2keller:stdexit {
+  with(hidden);
+}
+
+
+class halle2empore:stdexit {
+  setShort("-Marmortreppe,-Treppe");
+  setLong("Die Marmortreppe verleiht der Halle Gewicht. Jeder Besucher
+           ist von der Atmosphäre sofort beeindruckt.^");
+  with(hidden);
+}
+
+class empore:stdroom {
+  setShort("-Empore");
+  setLong("Herrliche Teppiche breiten sich auf dem Boden aus. Über ein Geländer ist der Blick auf
+   die Eingangshalle möglich. Vor dir im Norden ist eine Türe, nach Osten und Westen
+   erstreckt sich ein Gang.^");
+
+  void init() {
+    addExit(D_WEST,westgang,empore2westgang);
+    addExit(D_EAST,ostgang,empore2ostgang);
+    addExit(D_NORTH,kaminzimmer,empore2kaminzimmer);
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+     switch (there) {
+       case (ostgang);
+       case (gelberSalon);
+       case (kammer);
+         next = ostgang;
+         walker.leavingDirection="Osten";
+         break;
+       case (westgang);
+       case (schlafzimmer);
+       case (ankleide);
+       case (bad);
+         next = westgang;
+         walker.leavingDirection="Westen";
+         break;
+       case (kaminzimmer);
+         next = kaminzimmer;
+         walker.leavingDirection="Norden";
+         break;
+     default; // sonst nach unten
+         next = halle;
+         walker.leavingDirection="unten";
+     }
+    return (next);
+  }
+
+}
+
+class teppich1:stditem {
+  setShort("+Teppich,&Teppiche,Muster");
+  setLong("An den aufwendigen Mustern des Teppichs erkennst du ihre orientalische Herkunft.^");
+  with(~takeable,hidden);
+
+  moveto(empore);
+}
+
+class kaminzimmer:stdroom {
+  setShort("Kaminzimmer");
+
+  void description() {
+    string s;
+
+    s= "Das Kaminzimmer ist ein Raum mit einer hohen Decke, an
+     der eine Schlacht dargestellt ist. Im Süden führt eine Tür
+     zurück auf den Gang. An der Wand ist ein großer
+     offener Kamin, ";
+
+    if (kamin.mitFeuer==1){
+      s = s+ "in dem ein helles Feuer brennt. ";
+    } else {
+      s = s+ "dessen Feuer erloschen ist. Lediglich etwas Glut ist noch zu sehen. ";
+    }
+
+    if (schwert.anWand==1) {
+    s = s + "Dem Kamin gegenüber hängt ein großes Schwert an der Wand.";
+    }
+
+    if (servierwagen.bUnterSchwert == 1) {
+      if (schwert.anWand==1) {
+        s = s+ " Unter dem Schwert ";
+      } else {
+        s = s+ " An der Wand ";
+      }
+
+      s = s+ "steht ein Servierwagen.";
+    }
+
+    setLong(s);
+    super.description();
+
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    walker.leavingDirection="Süden";
+    return (empore);
+  }
+
+}
+
+class schlacht:stditem {
+  setShort("-Schlacht,Gemälde,Deckengemälde,Bild,-Decke,-Zimmerdecke");
+  setLong("Auf dem Deckengemälde ist eine historische Schlacht dargestellt, zwei
+      Heere kämpfen zu Fuß und zu Roß gegeneinander. Nicht dein Geschmack!^");
+  with(~takeable,hidden);
+
+  moveto(kaminzimmer);
+}
+
+class kamin:stditem {
+  setShort("+groß* offen* Kamin");
+
+  with(~takeable,hidden, container,open);
+  int mitFeuer = 1;
+
+  moveto(kaminzimmer);
+
+  int onAction(int action) {
+    object x;
+
+    switch (action) {
+      case (A_DROPINTO);
+        fetch(x,x.isfirst(),0) {
+          write("<Der x würde würden> doch verbrennen!^");
+        }
+        return(1); break;
+      case (A_EXAMINE);
+        write("In dem großen Kamin brennt "+feuer.descript(1)+".");
+        if (feuer.bWeg == 0){
+          write(" Ein leichtes Glitzern irritiert dich.");
+        } else {
+          write(" In der Mitte des Kamins ist eine Plakette zu sehen.^");
+        }
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class feuer:stditem {
+  setShort("Feuer,-Glut,Glitzern,Holz,&Holzscheite");
+
+  with(~takeable,hidden,supporter);
+
+  int bWeg=0;
+
+  moveto(kaminzimmer);
+
+  string descript(int casus){
+    string s;
+
+    if (kamin.mitFeuer == 1) {
+      switch (casus) {
+      case (1); //Nominativ
+        s="Feuer";
+        break;
+      case (2); // Genitiv
+        s="des Feuers";
+        break;
+      case (4); // Akkusativ
+        s="das Holzfeuer";
+        break;
+      }
+    } else {
+      switch (casus) {
+      case (1); //Nominativ
+        s="Glut";
+        break;
+      case (2); // Genitiv
+        s="der Glut";
+        break;
+      case (4); // Akkusativ
+        s="die Glut";
+        break;
+      }
+    }
+    return (s);
+  }
+
+  string descript_full(){
+    string s;
+
+    if (feuer.bWeg == 1) {
+      s="Glut und glimmende Holzteile liegen am Rand des Kamins.
+         In der Mitte siehst du eine runde, silberne Plakette blinken.";
+    } else {
+      if (kamin.mitFeuer == 1) {
+        s="Helle Flammen lodern dir aus ein paar Holzscheiten entgegen.";
+      } else {
+        s="Die rötliche Glut strahlt noch eine starke Hitze ab.";
+      }
+
+      s=s+" Vom Boden des Kamins siehst du eine runde, silberne Plakette blinken.";
+    }
+
+    return (s);
+  }
+
+  int onAction(int action) {
+    object x;
+
+    switch (action) {
+      case (A_EXAMINE);
+        write(descript_full()+"^");
+        return(1); break;
+      case (A_DROPON);
+      case (A_DROPINTO);
+        fetch(x,x.isfirst(),0) {
+          write("<Der x würde würden> doch verbrennen!^");
+        }
+        return(1); break;
+      case (A_TOUCH);
+        write("Du würdest dir deine Finger verbrennen!^");
+        return(1); break;
+      case (A_MOVE_AWAY_INCOMPLETE);
+        write("Etwa mit deinen bloßen Händen??^");
+        return(1); break;
+      case (A_MOVE_AWAY);
+        if (isfirst()){
+          object target;
+          fetch(target,target.issecond(),0) {
+            if (target == schwert){
+              with(hidden);
+              bWeg=1;
+              write("Du schiebst "+descript(4)+" mit dem Schwert beiseite.
+                   Funken stieben in die Höhe.^Der Blick auf die Plakette
+                   in der Mitte des Kamins ist nun frei.^");
+            } else {
+              write("Wie sollte das gehen? Das klappt doch nicht!^");
+            }
+          }
+        } else {
+          write("Wofür sollte das gut sein?^");
+        }
+        return(1); break;
+      case (A_LOESCH);
+        write("Warum willst du es kalt haben? Es gibt eine bessere Lösung!^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+
+}
+
+class plakette:stditem {
+  setShort("-silbern* Plakette");
+  with(hidden,takeable);
+
+  moveto(feuer);
+
+  int gelesen=0;
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+      case (A_TAKEOUT);
+      case (A_TOUCH);
+        if (plakette.location()==feuer) {
+          write("Du würdest dir an der Plakette die Hände verbrennen!^");
+        }
+        return(1); break;
+      case (A_TAKE_WITH);
+        if (isfirst()){
+          object target;
+          fetch(target,target.issecond(),0) {
+            if (target == schwert){
+              write("Die Plakette liegt nicht lose.^Ohne "+feuer.descript(1)+
+                     " könntest du einen genaueren Blick darauf werfen.^");
+            } else {
+              write("Interessante Idee! Aber nicht sehr erfolgversprechend!");
+            }
+          }
+        } else {
+          write("Wofür sollte das gut sein?^");
+        }
+        return(1); break;
+      case (A_HIT_WITH);
+        if (issecond()) {
+          object hitter;
+          fetch(hitter,hitter.isfirst(),0) {
+            if (hitter==schwert) {
+              write("PLING!^Nichts geschieht.");
+            } else {
+              if (alfred.room()==kaminzimmer) {
+                write("Ruhig bemerkt Alfred: \Zeigen Sie Ihre Verzweiflung bitte
+                  weniger offen. Das sind Sie Ihrem Onkel schuldig!");
+              } else {
+                write("An diese Aktion glaubst du doch selber nicht!");
+              }
+            }
+          }
+        } else {
+          write("Hast du eine Phantasie!");
+        }
+        return(1); break;
+      case (A_EXAMINE);
+        if (feuer.bWeg == 0) {
+          write(feuer.descript(1)+" verdeckt den freien Blick auf die Plakette.
+               Du kannst aber erkennen, dass sie rund ist und silbern glänzt.^");
+        } else {
+          write("Die runde silberne Plakette trägt kunstvolle Gravuren. Du kannst nicht alles lesen,
+                 entzifferst aber die Worte \Geheimnis im Keller\.");
+          gelesen=1;
+          write("^");
+        }
+        return(1); break;
+    return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class schwert:stditem {
+  setShort("groß* Schwert");
+  setLong("Das Schwert besitzt eine lange, breite Klinge, die nicht strahlend glänzt,
+  sondern nur matt das Licht reflektiert. Es scheint kein Schmuckstück zu sein,
+    eher ein Gebrauchsgegenstand.");
+  with(takeable, hidden);
+  int anWand=1;
+
+  moveto(kaminzimmer);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+        if (thomas.location()!=servierwagen || servierwagen.bUnterSchwert!=1){
+          write("Das Schwert hängt eine Armlänge zu hoch, um es erreichen zu können.^");
+        } else {
+          // erreichbar
+          with(~hidden);
+          anWand=0;
+          return (super.onAction(action));
+        }
+        return(1); break;
+      case (A_MAGICTAKE);
+        moveto(alfred);
+        with(~hidden);
+        anWand=0;
+        write("Du hast das Schwert!^M a g i e ! !^");
+        return(1); break;
+      case (A_CLEAN);
+        if (tischdecke.issecond()) {
+          write("Du versuchst mit der Decke das Schwert zu polieren, was aber
+                 nur wenig Effekt erzielt. Die Klinge ist immer noch matt, in der
+                 Tischdecke aber sind nun dunkle Flecken.");
+          tischdecke.flecken=1;
+          return (1);
+        } else {
+          return (super.onAction(action));
+        }
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+}
+
+class empore2kaminzimmer:stdexit {
+  setShort("-Türe,-Tür");
+  with(hidden,openable,~open,closeable);
+}
+
+class westgang:stdroom {
+  setShort("+Westgang");
+  setLong("An der Wand hängt ein großes Ölportrait deines Onkels.
+           Nach Westen endet der Gang in einen Raum, nach Osten
+           geht es zurück zur Empore.");
+
+  void init() {
+    addExit(D_WEST,schlafzimmer,westgang2schlafzimmer);
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+    switch (there) {
+      case (schlafzimmer);
+      case (ankleide);
+      case (bad);
+        next = schlafzimmer;
+        walker.leavingDirection="Westen";
+        break;
+     default;
+        next = empore;
+        walker.leavingDirection="Osten";
+    }
+    return (next);
+  }
+
+}
+
+class portrait:stditem {
+  setShort("Portrait,Ölportrait,Bild,Gemälde");
+  setLong("Auf dem Gemälde ist dein Onkel Wilhelm abgebildet. Er strahlt Überlegenheit
+           und Sicherheit aus, wenn er von der Wand herunterblickt. Aus seinen Augen
+           meinst du etwas den Schalk herauslächeln zu sehen.^");
+  with(~takeable,hidden);
+
+  moveto(westgang);
+}
+
+
+class westgang2schlafzimmer:stdexit {
+  with(hidden);
+}
+
+class schlafzimmer:stdroom {
+  setShort("Schlafzimmer");
+  setLong("Gegenüber einem großen Bett steht ein riesiger Spiegelschrank. An den Wänden
+    ist eine bemerkenswerte Stofftapete zu bewundern.");
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+     switch (there) {
+       case (bad);
+       case (ankleide);
+         next = there;
+         walker.leavingDirection="Norden";
+         break;
+      default;
+         next = westgang;
+         walker.leavingDirection="Westen";
+     }
+    return (next);
+  }
+
+}
+
+class spiegelschrank:stditem {
+  setShort("+Schrank,+Spiegelschrank");
+  setLong("Der Spiegelschrank scheint auf den ersten Blick nur aus einer
+    einzigen großen Spiegelfläche zu bestehen. Erst auf den zweiten Blick
+    sind die feinen Unterbrechungen für die Türelemente zu erkennen.^");
+
+  with(~takeable,hidden);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_OPEN);
+		if (alfred.room() == thomas.room()) {
+		  write("Alfred hüstelt. \Ersparen Sie es mir bitte, die Scheiben wieder
+		    polieren zu müssen. Außer Kleidung und Bettzeug ist nichts im Schrank.
+		    Es wird Ihnen bei Ihrer Aufgabe nicht helfen.\^");
+		} else {
+		  write("Erst jetzt fällt dir auf, dass an den einzelnen Spiegelelementen
+		    keine Griffe zu sehen sind.^");
+		}
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+  moveto(schlafzimmer);
+}
+
+class tapete:stditem {
+  setShort("-Stofftapete,-Tapete");
+  with(~takeable,hidden);
+  int tuer_entdeckt = 0;
+
+  moveto(schlafzimmer);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_EXAMINE);
+  		if (tuer_entdeckt == 0) {
+  		  write("Bei der genauen Betrachtung der wundervollen Tapete entdeckst
+  		    du in der Wand eine Geheimtür nach Norden.^");
+  		  schlafzimmer.addExit(D_NORTH,ankleide,schlafzimmer2ankleide);
+  		}
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+}
+
+class bett:stditem {
+  setShort("groß* Bett");
+  with(~takeable,hidden);
+
+  moveto(schlafzimmer);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_LOOKINTO);
+        write("Das Bett ist leer.^");
+        return(1); break;
+      case (A_LOOKUNDER);
+        write("Nicht unter jedem Bett ist etwas versteckt.^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class schlafzimmer2ankleide:stdexit {
+  setShort("-Geheimtür,-Tapetentür, -Wandtür");
+  with(hidden,openable,~open,closeable);
+}
+
+class ankleide:stdroom {
+  setShort("-Ankleide,+Ankleideraum");
+  void description() {
+    string s;
+    s="In der Ankleide ist ein großer Wandschrank. Ihm gegenüber
+        führt eine Tür nach Osten. Im Süden geht es zurück in das
+        Schlafzimmer.";
+    setLong(s);
+    super.description();
+  }
+
+  void init() {
+    addExit(D_EAST,bad,ankleide2bad);
+  }
+
+  int onAction(int action) {
+    switch (action) {
+      case (D_DOWN);
+        if (wandschrank.has(open) && schacht.location()==wandschrank) {
+          schacht.onAction(A_GO_IN);
+        } else {
+          return (super.onAction(action));
+        }
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+     switch (there) {
+       case (bad);
+         next = bad;
+         walker.leavingDirection="Osten";
+         break;
+      default;
+         next = schlafzimmer;
+         walker.leavingDirection="Süden";
+     }
+    return (next);
+  }
+
+}
+
+class wandschrank:stditem {
+  setShort("+Wandschrank,+Schrank");
+
+  with(~takeable,hidden,openable,closed,closeable,container);
+  int schachtBekannt=0;
+  moveto(ankleide);
+
+  int onAction(int action) {
+    string s;
+    switch (action) {
+      case (A_EXAMINE);
+      vase (A_LOOKINTO);
+        if (has(open)) {
+          s="Der Wandschrank enthält die Kleidung deines Onkels. Er ist ziemlich voll.";
+          if (schacht.location()==this) {
+            if (schachtBekannt==0) {
+              s=s+" Alfred's Hinweis über den Keller schießt dir durch den Kopf und
+                  du entdeckst hinten unten am Boden des Wandschranks einen Schacht.";
+              schachtBekannt=1;
+            } else {
+              s+s=" Am Boden des Schranks befindet sich ein Schacht.";
+            }
+          }
+        } else {
+          s="Der Wandschrank füllt eine Wand der Ankleide ganz aus.";
+        }
+        write(s+"^");
+        return(1); break;
+      case (A_OPEN);
+        if (kommode.info == 1) {
+          schacht.moveto(wandschrank);
+
+          alfred.privatraum = 0; // alternativer hinweis nicht mehr notwendig
+          alfred.stopTimer();
+        }
+        return (super.onAction(action)); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class kleidung:stditem {
+  setShort("-Kleidung, &Kleider");
+  with(~takeable, hidden);
+
+  moveto(wandschrank);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+        write("Der Wandschrank ist voller Kleidung, du kannst sie nicht einfach aufnehmen.
+            Ist es nicht pietätslos, in den Kleidern deines Onkels zu wühlen?^");
+        return(1); break;
+      case (A_WEAR);
+        write("Abgesehen davon, dass dir die Sachen nicht passen - hast du gar kein
+               Empfinden für Takt?^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class schacht:stditem {
+  setShort("+Schacht, +Wäscheschacht");
+  setLong("Der Wäscheschacht führt steil nach unten.
+           Offenbar wurde so die Schmutzwäsche in den Keller gebracht.");
+  with(~takeable,hidden);
+
+  moveto(nirwana);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_GO_IN);
+        if (schwert.location()==thomas) {
+          write("Das Schwert ist zu sperrig, um damit in den Schacht zu steigen.");
+          return(1); break;
+        }
+        write("Du steigst in den Schacht.^Vom eigenen Gewicht gnadenlos
+               nach unten gezogen verlieren deine Hände an den glatten
+               Wänden des Schachts ihren Halt. Halb stürzt du, halb rutschst
+               du im Dunkel nach unten.^^
+               Mit Schwung schlägst du auf, doch dein Fall wird glücklicherweise
+               durch eine weiche Unterlage gedämpft.^^");
+               thomas.moveto(waschkueche);
+               waschkueche.description();
+               thomas.abkuerzung=1;
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+
+class ankleide2bad:stdexit {
+  with(hidden);
+}
+
+class bad:stdroom {
+  setShort("Bad,Badezimmer");
+  setLong("Das Bad ist ganz in Weiß gehalten, die Kacheln und die Armaturen blitzen um die Wette.
+           Nach Westen führt eine Tür zurück in die Ankleide.");
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    walker.leavingDirection="Westen";
+    return (ankleide);
+  }
+
+}
+
+class badteile:stditem {
+  setShort("&Kacheln,&Armaturen");
+  setLong("Sehen wie in anderen gediegenen Bädern aus!");
+  with(~takeable,hidden);
+
+  moveto(bad);
+}
+
+class empore2westgang:stdexit {
+  with(hidden);
+}
+
+class ostgang:stdroom {
+  setShort("+Ostgang");
+  setLong("Die Wände des Ostgangs sind schmucklos, lediglich Türen nach
+           Süden und Norden unterbrechen die glatten Flächen.
+           Nach Westen führt der Weg zur Empore.");
+
+  void init() {
+    addExit(D_SOUTH,gelberSalon,ostgang2gelberSalon);
+    addExit(D_NORTH,kammer,ostgang2kammer);
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    object next;
+    switch (there) {
+      case (gelberSalon);
+        next = gelberSalon;
+        walker.leavingDirection="Süden";
+        break;
+      case (kammer);
+        next = kammer;
+        walker.leavingDirection="Norden";
+        break;
+     default;
+        next = empore;
+        walker.leavingDirection="Westen";
+    }
+    return (next);
+  }
+
+}
+
+class osttuer:stditem {
+  setShort("-Türe,-Tür");
+  with(hidden,detail);
+
+  int onAction(int action) {
+    question(osttuer,"tuere");
+    return(1);
+  }
+  moveto(ostgang);
+}
+
+class empore2ostgang:stdexit {
+  with(hidden);
+}
+
+class ostgang2kammer:stdexit {
+  setShort("-Privattür,-Türe,-Tür");
+  with(hidden,openable,~open,closeable,locked,tuere); // tuere für question()
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_OPEN);
+        if (alfred.room() == thomas.room()) {
+          write("Du drehst dich um, da Alfred dezent hüstelt. Auf deinen
+                 fragenden Blick erklärt er, dass hinter der Türe seine
+                 Privaträume liegen.^");
+          return(1);
+        } else {
+          return(super.onAction(action));
+        }
+        break;
+      case (A_EXAMINE);
+        if (has(open)) {
+          write("Die Privattür ist einen Spalt offen.^");
+        } else {
+          write("Die Privattür ist verschlossen.^");
+        }
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class kammer:stdroom {
+  setShort("-Dienstwohnung");
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    walker.leavingDirection="Süden";
+    return (ostgang);
+  }
+}
+
+class gelberSalon:stdroom {
+  setShort("+gelb* Salon");
+  void description() {
+    string s;
+    s="Der freundliche Raum ist in einem warmen Gelbton gehalten.
+       Offensichtlich dient er als Speisezimmer. Der einzige Ausgang
+       ist die Tür im Norden.^In der Mitte des
+       Raumes steht ein großer Tisch, an der Wand eine Kommode.";
+
+    setLong(s);
+    super.description();
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    walker.leavingDirection="Norden";
+    return (ostgang);
+  }
+
+}
+
+class tisch:stditem {
+  setShort("+groß* lang* Tisch");
+  setLong("Der Tisch ist zierlich gebaut, jedoch von beachtlicher Länge.
+           Zusammen mit dem Stuhl stammt er wohl aus der selben Epoche und
+           auch Werkstatt, da beide perfekt harmonieren.^");
+
+  with(~takeable, hidden,supporter);
+
+  moveto(gelberSalon);
+}
+
+class tischdecke:stditem {
+  setShort("-weiß* Tischdecke,-Decke");
+  with(takeable);
+  int feucht=0;
+  int gekocht=0;
+  int flecken=0;
+
+  moveto(tisch);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_EXAMINE);
+        if (feucht==0) {
+          if (flecken==0) {
+            return (super.onAction(action));
+          } else {
+            write("Auf der sonst strahlend weißen Tischdecke sind mehrere dunkle
+                   Flecken.");
+            return(1);
+          }
+        } else {
+          if (location()==trommel) {
+            write("Eine genauere Betrachtung der Decke ist in der Trommel
+               nicht möglich.^");
+          } else {
+            if (gekocht==0) {
+              write("Die weiße Tischdecke ist vom Waschen feucht.^");
+            } else {
+              write("Die Decke ist noch vom Waschen feucht. Am Rand der Decke befinden
+                 sich neuerdings fingerdicke, hellblaue Buchstaben. Offensichtlich
+                 war der Text mit einer Art Geheimtinte geschrieben:
+                 ^  \ALFRED IST EIN SCHATZ!\^");
+            }
+          }
+        }
+
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class servierwagen:stditem {
+  setShort("+Servierwagen,+Wagen");
+  setLong("Der Servierwagen ist aus Metall und kann offenbar auch größere Lasten tragen.");
+
+  int bUnterSchwert=0;
+
+  with(takeable, supporter,light);
+
+  moveto(gelberSalon);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+        write("Der Servierwagen ist zu schwer, um ihn tragen zu können.^");
+
+        return(1); break;
+      case (A_MOVEUNDER);
+        if (isfirst()){
+          object target;
+          fetch(target,target.issecond(),0) {
+            if (target == schwert){
+              with(hidden);
+              bUnterSchwert=1;
+              write("Der Servierwagen steht nun an der Wand.^");
+            } else {
+              write("Wofür sollte das gut sein?^");
+            }
+          }
+        } else {
+          write("Wofür sollte das gut sein?^");
+        }
+        return(1); break;
+      case (A_MOVETO);
+        if (actor.location() == servierwagen) {
+          write("Dafür solltest du zuvor vom Servierwagen steigen!^");
+          return(1);
+          break;
+        }
+        with(~hidden);
+        bUnterSchwert=0;
+        write("Quietschend rollt der Wagen an ...^");
+        return (super.onAction(action));
+        break;
+      case (A_CLIMB);
+        if (thomas.location()==servierwagen) {
+          write("Du stehst schon auf dem Servierwagen!^");
+          return(1); break;
+        }
+        thomas.moveto(servierwagen);
+        write("Wackelig stehst du auf dem Wagen.^");
+        return(1); break;
+      case (A_CLIMB_DOWN);
+        if (thomas.location()==servierwagen) {
+          thomas.moveto(servierwagen.room());
+          write("Du stehst wieder neben dem Wagen.^");
+        } else {
+          write("Du bist nicht auf dem Servierwagen!^");
+        }
+        return(1); break;
+     default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class schluessel:stditem {
+  setShort("+Schlüssel, +Zylinderschlüssel, +Kommodenschlüssel");
+  setLong("An dem kleinen Zylinderschlüssel ist nichts Besonderes zu entdecken.
+           Der Schlüsselkopf ist gelb eingefasst.");
+  with(takeable);
+
+  moveto(nirwana);
+}
+
+class kommode:stditem {
+  setShort("-Kommode");
+
+  with(~takeable,hidden, openable, closeable, lockable, locked, closed);
+
+  int info=0;  // Info über Waschmaschine in Keller bekannt?
+  int aufzugGesehen=0;
+
+  moveto(gelberSalon);
+
+  void init() {
+    key=schluessel;
+  }
+
+  int onAction(int action) {
+    string s;
+    string wow;
+    switch (action) {
+      case (A_EXAMINE);
+        s="Die Kommode ist sehr wuchtig gebaut und hat zwei Flügeltüren.";
+        if (aufzugGesehen==0){
+          wow="zu deiner Überraschung ";
+        }
+        if (has(open)){
+          write(s+" Im Inneren befindet sich " +wow +
+                "ein Speisenaufzug, der nach unten führt.");
+          aufzugGesehen=1;
+        } else {
+          write(s);
+        }
+      return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class fluegeltuer:stditem {
+  setShort("&Flügeltüren,&Türen,-Flügeltür,-Flügeltüre");
+  setLong("Die Flügeltüren der Kommode sind mit einem Schloss verschließbar.");
+  with(~takeable,hidden);
+
+  moveto(gelberSalon);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_OPEN);
+        return (kommode.onAction(action));
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class stuhl:stditem {
+  setShort("+Stuhl,+Holzstuhl");
+  setLong("Der Holzstuhl ist schon sehr alt und sicher sehr wertvoll.
+     Feine Schnitzereien bilden seine Lehne, so dass er sehr zerbrechlich wirkt.^");
+  with(takeable);
+
+  int kaputt=0;
+
+  moveto(gelberSalon);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+      case (A_MOVETO);
+        if (kaputt==0) {
+          write("Lass lieber die Finger davon, der Stuhl könnte darunter leiden!^");
+        } else {
+          write("Hast du damit nicht schon genug Unheil angerichtet?^");
+        }
+        return(1); break;
+      case (A_CLIMB);
+        write("Du steigst auf den Stuhl. Kaum oben hörst du ein Knacken, bevor das
+               alte Möbel zusammenbricht und du mit ihm zu Boden stürzt.^
+               Benommen stehst du wieder auf aud blickst auf die übriggebliebenen
+               Holzteile.^");
+        if (alfred.room()==thomas.room()) {
+          write("Missbilligend umspielt ein Zucken Alfreds Mund, er sagt aber kein Wort.^");
+        }
+        setShort("&Holzteile,&Trümmer,+Stuhl");
+        setLong("Was einmal ein wertvoller Stuhl war ist nur noch ein Haufen Trümmer.^");
+        kaputt=1;
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class ostgang2gelberSalon:stdexit {
+  setShort("-Salontür,-Salontüre,-Türe,-Tür");
+  with(hidden,openable,~open,closeable,tuere); // tuere für question()
+}
+
+class waschkueche:stdroom {
+  setShort("-Waschküche");
+  setLong("Die Waschküche ist in trübes Licht getaucht, das aus dem
+           Lichtschacht an der Wand fällt. Unter der Öffnung eines
+           Schachts an der Decke liegt ein Haufen Wäsche. Es ist hier kalt, dich fröstelt.
+           Der einzige Ausgang ist im Osten.");
+
+  void init() {
+    addExit(D_EAST,keller,waschkueche2keller);
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    walker.leavingDirection="Osten";
+    return (keller);
+  }
+
+}
+
+class waschkueche2keller:stdexit {
+  with(hidden);
+}
+
+class waschmaschine:stditem {
+  setShort("-Waschmaschine,-Maschine");
+  setLong("Die Waschmaschine ist ein einfaches Frontlader-Modell
+           mit großer Trommel. Neben dem Einschaltknopf ist ein
+           Drehregler das einzige Bedienelement. ");
+
+  with(~takeable,switchable,supporter);
+
+  int restlaufzeit=0;
+
+  moveto(waschkueche);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_SWITCHON);
+        if (objectsInside(trommel) == 0) {
+          write("Die Waschmaschine leer laufen zu lassen ist Energie-
+               und Wasserverschwendung!^");
+          return(1); break;
+        }
+        if (tischdecke.location()==trommel && alfred.room()==waschkueche) {
+          write("Alfred legt seine Hand über den Einschaltknopf.^
+              \Ihr Onkel hat mir in seinen letzten Tagen aufgetragen, dass ich diese Decke
+               nie waschen soll. Ich werde mich an diese Anweisung auch weiterhin halten.\^");
+        } else {
+          if (trommel.has(open)) {
+            write("Mit offener Trommel kann die Maschine nicht eingeschaltet werden.^");
+          } else {
+            write("Du drückst den Einschaltknopf.^
+                Wasser beginnt in die Maschine zu rauschen und nach kurzer Zeit
+                fängt sich die Trommel zu drehen an.^");
+            restlaufzeit=5;
+            with(on);
+            startDaemon();
+          }
+        }
+        return(1); break;
+      case (A_SWITCHOFF);
+        if (!has(on)) {
+          write("Die Maschine ist nicht eingeschaltet!^");
+        } else {
+          write("Während des Waschvorgangs lässt sich die Maschine laut Beschreibung
+             nicht abschalten.^");
+        }
+        return(1); break;
+      case (A_OPEN);
+        write("Du bist doch kein Elektriker um die Maschine zu öffnen! Aber du
+               könntest die Trommel öffnen.^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+  void daemon() {
+    if (restlaufzeit > 0) {
+      restlaufzeit = restlaufzeit -1;
+    }
+    if (restlaufzeit == 1 && thomas.room() == waschkueche) {
+      write("^Die Waschmaschine beginnt mit singendem Ton zu Schleudern.^");
+    }
+
+    if (restlaufzeit == 0) {
+      if (thomas.room() == waschkueche) {
+        write("^Die Waschmaschine hört auf zu laufen.^");
+      }
+      with(~on);
+      stopDaemon();
+      if (tischdecke.location()==trommel) {
+        tischdecke.feucht=1;
+        tischdecke.flecken=0;
+        if (drehregler.koch==1) {
+          tischdecke.gekocht=1;
+        }
+      }
+    }
+  }
+}
+
+class schalter:stditem {
+  setShort("+Einschaltknopf,+Knopf");
+  with(~takeable,hidden);
+
+  moveto(waschkueche);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_PRESS);
+        return(waschmaschine.onAction(A_SWITCHON)); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class drehregler:stditem {
+  setShort("+Drehregler,+Drehschalter,+Schalter,+Regler");
+  with(~takeable,hidden);
+  int koch=0;
+
+  moveto(waschkueche);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_EXAMINE);
+        write("Der Drehregler hat zwei Positionen: Buntwäsche
+           und Kochwäsche. Er steht derzeit auf ");
+        if (koch == 1) {
+          write("Kochwäsche.^");
+        } else {
+          write("Buntwäsche.^");
+        }
+        return(1); break;
+      case (A_TURN);
+        write("Du drehst den Regler auf ");
+        if (koch == 0) {
+          koch=1;
+          write("Kochwäsche.^");
+        } else {
+          koch=0;
+          write("Buntwäsche.^");
+        }
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class trommel:stditem {
+  setShort("-Trommel");
+  with(~takeable,hidden,openable,~open,closeable,container);
+
+  moveto(waschkueche);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_DROPINTO);
+          object target;
+          fetch(target,target.isfirst(),0) {
+            if (target != tischdecke ){
+              write("Das ist nicht dein Ernst!?");
+            } else {
+              super.onAction(action);
+            }
+          }
+        return(1); break;
+      case (A_OPEN);
+        if (waschmaschine.has(on)) {
+          write("Bei laufender Maschine kann die Trommel nicht geöffnet werden!");
+        } else {
+          return (super.onAction(action));
+        }
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class anleitung:stditem {
+  setShort("-Bedienungsanleitung,-Bedienanleitung,-Benutzeranleitung,-Anleitung,-Beschreibung,Heft");
+  setLong("Kurz und knapp sind die einfachen Bedienschritte
+          für die Waschmaschine beschrieben. Die Temperatur 80 Grad ist
+          rot unterstrichen, daneben ist handschriftlich vermerkt: \beim Essen notiert\^");
+  with(takeable,openable,~open,closeable);
+
+  moveto(waschmaschine);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_EXAMINE);
+      case (A_READ);
+        if (!has(open)) {
+          write("(Du öffnest zuerst die Bedienungsanleitung)^");
+          with(open);
+        }
+        return (super.onAction(A_EXAMINE));
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class waesche:stditem {
+  setShort("-Wäsche,+Haufen,+Wäschehaufen");
+  setLong("Tischdecken, Vorhänge und Handtücher bilden den Wäschehaufen.^");
+  with(takeable, hidden);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+        write("Die Sachen sind schmutzig. Und es ist kein guter Grund vorhanden,
+               sie in die Hand nehmen zu wollen!^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+  moveto(waschkueche);
+}
+
+class kueche:stdroom {
+  setShort("-Küche");
+  setLong("Die Küche ist sehr kühl eingerichtet, Edelstahl und Glas glänzen
+     von allen Seiten. Sie will nicht so Recht zum Rest des Hauses passen.
+     An der Wand ist die Öffnung für den Speisenaufzug zu sehen.");
+
+
+  void init() {
+    addExit(D_WEST,keller,kueche2keller);
+  }
+
+   // Alfreds Weg
+  object gotoRoom(object there, object walker){
+    walker.leavingDirection="Westen";
+    return (keller);
+  }
+}
+
+class aufzug:stditem {
+  setShort("+Speisenaufzug,+Aufzug,-Öffnung");
+  setLong("Der Speisenaufzug ist geschlossen, die Anzeigelampen und
+           Bedienknöpfe sind dunkel.^");
+  with(hidden);
+
+  moveto(kueche);
+
+}
+
+class knoepfe:stditem {
+  setShort("&Bedienknöpfe,+Bedienknopf,&Knöpfe,+Knopf");
+  setLong("Die Knöpfe tragen die Aufschriften \O\ und \U\ und sind
+       als Druckschalter ausgeführt.^");
+  with(hidden);
+
+  moveto(kueche);
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_PRESS);
+        write("Du drückst auf den Knopf.^^Nichts geschieht.^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class lampen:stditem {
+  setShort("&Anzeigelampen,&Lampen,&Lämpchen");
+  setLong("Alle Anzeigelampen \Betrieb, Ein, Störung\ sind dunkel.^");
+  with(hidden);
+
+  moveto(kueche);
+}
+
+class kueche2keller:stdexit {
+  with(hidden);
+}
+
+class thomas:stdcreature {
+  setShort("$du,$dich,$mich,$Thomas");
+  setLong("Du bist Thomas, der sympathische Junge von nebenan.
+           Noch mitten im Studium kannst du eine Finanzspritze durch
+           ein Erbe gut gebrauchen.");
+
+  int abkuerzung = 0; // 1 = Thomas ist Alfred "entwischt"
+  int lauschen = 0; // bisherige info von Telefonat Alfred's
+
+  with(~takeable);
+
+  int onAction(int action) {
+    switch (action) {
+      case (D_DOWN);
+        if (location() == servierwagen) {
+          servierwagen.onAction(A_CLIMB_DOWN);
+          return(1); break;
+        }
+        return(super.onAction(action)); break;
+      case (A_MOVE_INCOMPLETE);
+        write("Du musst eine Richtung mit angeben!");
+        return(1); break;
+      case (A_HELP);
+        help();
+        return(1); break;
+      case (A_EXAMINEALL);
+        // untersuche alles würde manche Geheimnisse zu einfach
+        // preisgeben und die Stimmung stören
+        write("Du weißt gar nicht, wo du anfangen sollst!^
+               Untersuche deine Umwelt Stück für Stück.");
+        return(1); break;
+      case (A_TAKEALL);
+        // alles auf einmal nehmen würde manche Geheimnisse zu einfach
+        // preisgeben und die Stimmung stören
+        write("Bist du dir sicher, was du dafür alles anfassen müsstest!^
+               Nimm Gegenstände lieber Stück für Stück.");
+        return(1); break;
+      case (A_FOLLOW);
+        write("Um dich zu bewegen verwende bitte Richtungsangaben.^");
+        return(1); break;
+      case (A_ENTER_ROOM);
+      case (A_ENTER);
+        if (room() == freitreppe) {
+          super.action(D_NORTH);
+        } else {
+          write("Um dich zu bewegen verwende bitte Richtungsangaben.^");
+        }
+        return(1); break;
+      case (A_POINT_TO);
+        if (alfred.room() != room()) {
+          write("In seiner Abwesenheit kannst du Alfred nichts zeigen!");
+          return(1);
+        }
+
+        if (alfred.isfirst()) { // "zeige auf alfred"
+          if (tischdecke.gekocht==1) {
+          write("Alfred tritt auf dich zu und schüttelt dir die Hand.
+             Aus dem kühlen, reservierten Diener ist plötzlich ein herzlicher
+             Mann geworden.^
+              \Meine Gratulation! Ihr Onkel wäre Stolz auf Sie!\ Er bedenkt dich
+             mit einem warmen Lächeln.^
+             \Zwischendurch hatte ich meine Zweifel, ob Sie der Aufgabe gewachsen
+             sind, aber Sie haben sie gemeistert!\^
+             Zufrieden ruht sein Blick auf dir, bis er sich sichtbar
+             wieder anspannt und einen Schritt zurücktritt. Schon halb beim Gehen
+             teilt er Ihnen mit, dass er jetzt den Anwalt anrufen werde.^
+             \Für Sie beginnen nun erfreuliche Zeiten.\");
+
+          write("^^^  E N D E^^^");
+          quit;
+          } else {
+            write("Alfred sieht dich fragend an. \Wie kommen Sie darauf? Sie sollten
+              Ihre Meinung auch belegen können!\^");
+          }
+        } else { // falscher Schatz
+          write("Alfred wirft dir einen befremdeten Blick zu. \Warum sollte das
+              der Schatz sein? Strengen Sie sich etwas mehr an!\^");
+        }
+        return(1); break;
+      case (D_NORTH);
+        if (room()==ostgang && alfred.room()==kammer) {
+          write("Du wagst es nicht, die Privatsphäre von Alfred zu stören.^");
+          return(1);
+        } else {
+          return (super.onAction(action));
+        }
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+  }
+
+}
+
+class alfred:stdcreature {
+  setShort("$Alfred,+alt* Diener");
+  setLong("Alfred ist ein Diener der alten Schule. Er trägt einen schwarzen Frack. Trotz seines
+           Alters, du schätzt ihn um die siebzig, strahlt er Souveränität und Ruhe aus.");
+
+  int begruessung = 0; // thomas schon begrüsst?
+  int privatraum = 0; // alfred auf weg wohin ?
+                // 0 = thomas
+                // 1 = kammer
+  string leavingDirection; // in welche Richtung geht Alfred?
+
+  with(~takeable);
+
+  moveto(freitreppe);
+
+  void daemon() {
+
+  	object nextRoom;
+  	object alfredRoom;
+  	object thomasRoom;
+  	object ziel;
+
+  	alfredRoom = alfred.room();
+  	thomasRoom = thomas.room();
+	  if (thomasRoom == alfredRoom) {
+	     if (begruessung == 0) {
+	       write("Freundlich sieht dich der Diener an.^");
+	       write("\Guten Tag, junger Herr. Mein Name ist Alfred. Ich werde Sie auf Ihrer Suche
+	       nach dem Schatz Ihres Onkels, Gott hab' ihn selig, begleiten.\ ^^");
+	       write("Nach einer kurzen Pause fährt er fort \Ich darf Ihnen keine aktive Hilfe leisten,
+	       die Beantwortung von Fragen ist mir ebenso nicht gestattet. Dennoch\, fügt er mit einem
+	       Anflug eines Lächelns hinzu, \werden Sie ohne meine Gegenwart Ihre Aufgabe nicht lösen können.\^^");
+	       write("\Sobald Sie den Schatz gefunden haben, sollten Sie mir Ihre Entdeckung durch
+	       darauf Zeigen mitteilen. Ich werde dafür in Ihrer Nähe bleiben.\^");
+	       write("Er macht eine einladende Geste Richtung der Eingangstüre.^");
+	       write("\Wenn Sie mir nun bitte folgen wollten.\ und tritt durch die Eingangstür in das Gebäude.^");
+	       begruessung=1;
+	       alfred.moveto(halle);
+	     } else { // nicht mehr nach draußen gehen
+	       if (thomasRoom == auffahrt || thomasRoom == freitreppe) {
+	         write("Alfred sieht dich fragend an.^\Mit Verlaub - ich glaube nicht,
+	         dass Sie die Lösung hier finden werden.\");
+	       }
+	     }
+
+	     if (plakette.gelesen==1 && schluessel.location()==nirwana) {
+	       write("Alfred tritt auf dich zu. ^\Nachdem Sie durch die Plakette vom Keller wissen,
+	              kann Ihnen dieser Schlüssel sicher weiterhelfen.\^
+	              Er gibt dir einen Schlüssel in die Hand.^");
+	       schluessel.moveto(thomas);
+	     }
+
+	     if (kommode.aufzugGesehen==1 && kommode.info==0) {
+	       write("^Alfred macht sich hüstelnd bemerkbar.^
+	              \Nachdem Sie den Speisenaufzug gefunden haben, muss ich Sie leider
+	              enttäuschen - er ist seit dem Tod ihres Onkels außer Betrieb.
+	              So eigenartig sich das für Sie anhören mag entspricht dies
+	              dem Willen meines Herrn.\^
+	              Er setzt noch hinzu \Sowohl Küche als auch Waschküche sind im Keller.\^");
+	       kommode.info=1;
+	       startTimer(20);  // nach 20 Zügen muss Wäscheschacht gefunden sein, sonst 2. Chance
+	     }
+
+	  }
+
+	  // Gibt es Ziel für Wanderung von Alfred?
+	  ziel = NULL;
+      if (privatraum == 1) {
+        ziel = kammer;
+      } else {
+	    if (thomasRoom != alfredRoom) {
+	      // Alfred und Thomas nicht im selben Raum
+	      if (begruessung != 0){
+	        // erst nach der Begruessung beginnt Alfred selbständig zu gehen
+	          ziel = thomasRoom;
+	      }
+	    }
+	  }
+
+	  if (ziel != NULL && ziel != alfredRoom) {
+	    // alfred wechselt den Raum
+	    nextRoom = alfredRoom.gotoRoom(ziel,alfred);
+//	      write("Next: ");
+		if (nextRoom != NULL) {
+		  alfred.moveto(nextRoom);
+//	        write("Alfred:"+nextRoom.getShort(C_NOM,0)+"^");
+		  if (nextRoom == thomasRoom) {
+		    write("^Alfred erscheint.");
+		    if (thomas.abkuerzung == 1) {
+		      write(" \Sie müssen meine kurze Abwesenheit entschuldigen,
+		              aber ich war bei Ihrer letzten Aktion nicht in der
+		              Lage Ihnen zu folgen.\ meint er etwas atemlos.^");
+	          thomas.abkuerzung=0;
+		    } else {
+		        if (ostgang2kammer.has(locked)==0) {
+		          if (thomasRoom == ostgang) {
+		            write(" Er verschließt die Tür zu seinen Privaträumen.");
+		          }
+		          write(" \Ich stehe Ihnen jetzt wieder zur Seite.\
+		          stellt er kurz fest.^");
+		          ostgang2kammer.with(locked,~open);
+		        } else {
+		          write("^");
+		        }
+		    }
+		  } else {
+		    if (thomasRoom == alfredRoom) { // Alfred hat anderes Ziel
+		      write("Alfred geht nach "+alfred.leavingDirection+".^");
+		    }
+		  }
+
+		  if (nextRoom == kellertreppe) {
+		    halle2kellertreppe.with(~locked);
+		  }
+
+		  if (nextRoom == kammer) {
+		    ostgang2kammer.with(~locked,open);
+		    startTimer(5);  // Alfred bleibt 5 Züge in der Kammer (Telefonat)
+		  }
+	    }
+	  }
+
+	// Alfred in seinen Privaträumen
+	if (thomas.room()==ostgang && alfred.room()==kammer && alfredRoom == kammer) {
+	  write("Aus den Räumen von Alfred hörst du Gesprächsfetzen eines Telefonats.");
+	  switch (thomas.lauschen) {
+	    case (0);
+	         write(" \...Schacht in Ankleide nicht gefunden...\^");
+	         break;
+	    case (1);
+	         write(" \...symphatischer Junge...\^");
+	         break;
+	    case (2);
+	         write(" \...gut begonnen...\^");
+	         break;
+	    case (3);
+	         write(" \...weiß von Keller...\^");
+	         break;
+	    case (4);
+	         write(" \...wir werden sehen...\^");
+      }
+      thomas.lauschen=thomas.lauschen+1;
+
+	}
+  }
+
+  void timeout() {
+    if (privatraum == 0) { // Ende des Wartens auf Finden des Schachts
+      if (thomas.room() != room()) {
+        startTimer(1);
+        write("timer verlängert");
+      } else {
+        write("Alfred macht sich bemerkbar: \Ich muss Sie bei Ihrer leider
+             nicht sehr erfolgreichen Suche kurz alleine lassen, da
+             ich etwas erledigen muss. Ich komme so bald wie möglich zurück.\");
+        privatraum=1;
+      }
+    } else {
+      // Ende des Telefonats
+      privatraum = 0;  // -> wieder zu thomas gehen
+    }
+  }
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_SHOW);
+        if (isfirst()) { // "zeige alfred ..."
+          write("Freundlich sagt Alfred: \Um mir das Auffinden des Schatzes mitzuteilen,
+            zeigen Sie einfach darauf.
+            Ich werde das dann richtig interpretieren.\^");
+          halt(1);
+        }
+        return(1); break;
+      case (A_GIVE);
+        write("Alfred schüttelt den Kopf. \Ich weiß Ihre Gabe zu schätzen, darf
+           aber gemäß meinen Anweisungen nicht aktiv werden. Ich bedaure!\^");
+        return(1); break;
+    return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+  int onOrder(int action) {
+    write("Alfred schüttelt den Kopf. \Sie können mir keine Anweisungen geben,
+           die Aufgabe ist von Ihnen alleine zu lösen!\^");
+    return(1);
+  }
+}
+
+class frack:stditem {
+  setShort("+Frack");
+  setLong("Der elegante Frack ist perfekt geschnitten; ohne Makel schluckt seine
+   Schwärze jegliches Licht.");
+  with(worn,~hidden);
+
+  void init() {
+    moveto(alfred);
+  }
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_TAKE);
+        write("Wo bleiben deine Manieren!^");
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+void help() {
+  string taste;
+  int i,j;
+  object where;
+  do {
+    i=menu(0,"Über das Spiel^Lösungshilfen^Danksagungen");
+    switch(i) {
+      case(0);
+        break;
+      case(1);
+        write("\Das Erbe\ ist mein erstes Textadventure, das ich selbst geschrieben habe. Mit ihm habe ich
+          mir die Programmierung mit Floyd erarbeitet, das ich auch jetzt noch für das flexibelste deutsche
+          Autorensystem für interaktive Erzählungen halte - vielen Dank dafür an Oliver Berse.^^
+          Die Rätsel im Spiel sind relativ leicht - mit etwas Nachdenken und Untersuchen der Räume und
+          Gegenstände ist das Spiel in weniger als 2 Stunden durchzuspielen. Wenn man dennoch stecken bleibt
+          - unter Info finden sich auch Hinweise, die wieder ein Weiterkommen erleichtern.^
+          Das Spiel wurde auch so konzipiert, dass die Lösungswege durch \falsche\ Aktionen nicht verschüttet
+          werden. Deshalb ist kein Abspeichern und Zurücksetzen des Spielstands für ein erfolgreiches
+          Spiel notwendig.^^
+          Viel Spaß mit dem Spiel^^
+          Raimund Seisenberger");
+        break;
+      case(2);
+        hints();
+        break;
+      case(3);
+        write("Mein Dank gilt den Betatestern für ihre Mühen sowie eine Vielzahl von Fehlermeldungen
+          und wichtige Hinweise:^^
+          Christian Musewald, Stefan Ernst, Philip Hetjens und
+          nicht zuletzt Oliver Berse.^^
+          Ohne sie wäre das Spiel nicht spielbar geworden.^");
+        break;
+    }
+    if ((i!=0 && i!=2) && (taste!="q")) {
+      write("^^[LEERTASTE]");
+      getKey();
+    }
+    taste="";
+  } while (i>0);
+  where=thomas.room();
+  where.with(~visited);
+  where.description();
+}
+
+void hints() {
+  string taste;
+  int i,j;
+  object where;
+
+  write("Die Hinweise sind chronologisch geordnet und geben zunehmend mehr Informationen
+         zur Lösung des Spiels. Also Schritt für Schritt die Hinweise durchsehen, um sich
+         nicht zuviel des Lösungswegs verraten zu lassen.^");
+  write("^^[LEERTASTE]");
+  getKey();
+
+  do {
+    i=menu(0,"Hinweis 1^Hinweis 2^Hinweis 3^Hinweis 4^Hinweis 5^Hinweis 6^Hinweis 7^Hinweis 8^Hinweis 9");
+    switch(i) {
+      case(0);
+        break;
+      case(1);
+        write("Ein Gefäß hat oft einen interessanten Inhalt.");
+        break;
+      case(2);
+        write("Ein heisses Problem sollte man aus dem Weg räumen.");
+        break;
+      case(3);
+        write("Warum hängt das Schwert im Kaminzimmer? Weil es etwas mit dem Kamin zu tun hat!");
+        break;
+      case(4);
+        write("Der Schlüssel hat eine gelbe Einfassung. Wo würde der farblich dazupassen?");
+        break;
+      case(5);
+        write("Wie würde Alfred Wäsche am leichtesten in den Keller bringen,
+               wenn er die anstrengenden Treppen nicht gehen will? Was könnte das für eine
+               Einrichtung sein?");
+        break;
+      case(6);
+        write("Wo wäre ein Wäscheschacht am günstigsten? Am besten danach suchen!");
+        break;
+      case(7);
+        write("Bei welchem Gegenstand gibt es eine Verbindung zwischen Waschmaschine und Essen?
+               Der Gegenstand bringt dich sicher weiter.");
+        break;
+      case(8);
+        write("Keine Idee, wie man Alfred kurzzeitig loswird?");
+        break;
+      case(9);
+        write("Alfreds Knochen würden zu arg klappen, wenn er durch den Wäscheschacht
+               rutschen würde!");
+        break;
+    }
+    if ((i!=0) && (taste!="q")) {
+      write("^^[LEERTASTE]");
+      getKey();
+    }
+    taste="";
+  } while (i>0);
+//  where=thomas.room();
+//  where.with(~visited);
+//  where.description();
+}
+
+void main(){
+  setPlayer(thomas);
+  thomas.moveto(auffahrt);
+
+    write("Das Erbe^^Eine Suche nach einem Schatz
+    ^Version "+serial()+" geschrieben 2005
+    von Raimund Seisenberger^^Onkel Wilhelm ist tot. Du hast ihn nicht gut gekannt,
+     umso mehr warst du überrascht, als der Brief des Anwalts kam: Du bist sein Erbe,
+     musst dich aber durch das Lösen einer Aufgabe des Erbes würdig erweisen.^^So stehst du nun
+     hier vor dem beeindruckenden Sitz von Onkel Wilhelm. Neben dir steht der Anwalt.^^");
+
+    write("\Alles weitere wird Ihnen dann Alfred, der Diener, mitteilen. Halten Sie sich an seine
+     Anweisungen um das Erbe nicht zu verlieren!\ sagt er, bevor er in seinen Wagen einsteigt und
+     die Allee hinunterfährt.^^
+     Tippe <b>Info</> für Informationen zum Spiel^^");
+
+  alfred.startDaemon();
+  auffahrt.description();
+
+}
+

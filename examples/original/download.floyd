@@ -1,0 +1,1564 @@
+/***************************************/
+/*  DOWNLOAD                           */
+/*  Geschrieben 2004 von Oliver Berse  */
+/***************************************/
+
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+#define A_STANDUP     100
+#define A_SIT1        101
+#define A_SIT2        102
+#define A_EAT         103
+#define A_LOOKTHROUGH 104
+#define A_PHONE       105
+#define A_PRESS       106
+#define A_TYPE        107
+#define A_PUTDOWN     108
+#define A_HELP        109
+#define A_SLEEP       110
+#define A_THINK       111
+#define A_PRAY        112
+#define A_NOTHING     113
+#define A_EXIT2       114 // aus Fenster
+#define A_EXIT3       115 // aus Fenster und Schuhschrank
+#define A_HEAR        116
+#define A_FORGET      117
+#define A_GETUNDER    118
+#define A_SMELL1      119
+#define A_SMELL2      120
+#define A_GOTO        121
+#define A_ENTER2      122 // in Schuhschrank
+
+verb("links",D_WEST,0);
+verb("rechts",D_EAST,0);
+verb("gehe nach links",D_WEST,0);
+verb("gehe nach rechts",D_EAST,0);
+verb("stehe auf",A_STANDUP,0);
+verb("stelle dich hin",A_STANDUP,0);
+verb("setze dich",A_SIT1,0);
+verb("setze #single auf|aufs|ins #single",A_SIT2,0);
+verb("iß|iss|esse #single",A_EAT,0);
+verb("schaue|blicke aus|durch|durchs #noun",A_LOOKTHROUGH,0);
+verb("nimm|nehme #noun ab",A_PHONE,0);
+verb("drücke #noun",A_PRESS,0);
+verb("tippe|wähle #number",A_TYPE,0);
+verb("höre|lausche",A_HEAR,0);
+verb("lege #noun auf",A_PUTDOWN,0);
+verb("klettere|springe|steige aus|durch|durchs #single",A_EXIT2,0);
+verb("steige aus #single",A_EXIT3,0);
+verb("hilfe",A_HELP,0);
+verb("schlafe",A_SLEEP,0);
+verb("überlege|denke",A_THINK,0);
+verb("bete",A_PRAY,0);
+verb("rieche",A_SMELL1,0);
+verb("rieche an|am #single",A_SMELL2,0);
+verb("hüpfe|singe|schreie",A_NOTHING,0);
+verb("blättere in #single",A_READ,0);
+verb("vergiß|vergesse #topic",A_FORGET,0);
+verb("klettere|steige unter #single",A_GETUNDER,0);
+verb("verstecke|lege dich|mich unter #single",A_GETUNDER,0);
+verb("gehe in|zu|zur #single",A_GOTO,0);
+verb("verstecke dich|mich in|im #single",A_ENTER2,0);
+verb("steige in #single",A_ENTER2,0);
+
+// prueft, ob Agenten schon angekommen sind
+int agenten() {
+	object vid = video;  // notwendig wegen Vorwärtsbezug
+		object tel = telefon;
+	object kling = klingel;
+	return(vid.has(gesehen) || tel.has(gehoert) || kling.has(gehoert));
+}
+
+
+class wohnzimmer:stdroom {
+	setShort("Wohnzimmer,-Wohnung");
+	setLong("Nur die Lampe, die neben einem Monitor, einer Tastatur und einem Telefon auf deinem
+		Schreibtisch steht, beleuchtet deine kleine Wohnung. Dein Schreibtisch hat eine Schublade, unter
+		ihm steht dein Computer. Dein Bett steht neben dem Tisch, und an der gegenüberliegenden Wand befindet
+		sich eine schmale Küchenzeile. Links siehst du die Wohnungstür, und aus einem Fenster kannst du auf
+		die Straße hinausschauen.^");
+}
+
+// Verbindungen fuers Treppenhaus
+class wohn2treppeD:stdexit {
+	setShort("-Wohnungstür,-Tür");
+	with(hidden,openable,closeable,~open);
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				s=(has(open))? "geöffnet" : "geschlossen";
+				write("Die Wohnungstür ist "+s+". Neben ihr befindet sich der Knopf für die Türschelle der Haustür.^");
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class treppeBC:stdexit {
+	with(hidden);
+}
+
+class treppeAB:stdexit {
+	with(hidden);
+}
+
+// ----------------------
+// Treppenhaus und Keller
+// ----------------------
+
+class treppeC:stdroom {
+	setShort("+Hausflur,+Flur,-Treppe");
+	int first=1;
+	void init() {
+		addExit(D_EAST,wohnzimmer,wohn2treppeD);
+		addExit(D_DOWN,treppeB,treppeBC);
+	}
+	void description() {
+		string s;
+		if (first) {
+			s="Der Hausflur liegt im Halbdunkel der Vollmondnacht. ";
+			first=0;
+		}
+		else {
+			s="Du befindest dich in der zweiten Etage. ";
+		}
+		s+="Rechts gelangst du in deine Wohnung, eine Treppe führt nach unten. Der Schuhschrank deiner
+			Nachbarin steht hier an der Wand.^";
+		setLong(s);
+		super.description();
+	}
+}
+
+class schuhe:stditem {
+	setShort("&Damenschuhe,&Schuhe,+Schuh");
+	with(takeable);
+	moveto(schrank);
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+				write("Ein Dutzend verschiedener Formen und Farben, alle in den Größen 42 oder 43.
+					Die meisten hast du noch nie gesehen, und einige hättest du deiner Nachbarin
+					auch nicht zugetraut.^");
+				return(1);
+			case(A_WEAR);
+				write("Die Schuhe sind leider alle zu klein. Aber du könntest jetzt ohnehin kein zu ihnen
+					passendes Kleid auftreiben.^");
+				return(1);
+			case(A_TAKE);
+				if (player.location()!=schrank) {
+					return(super.onAction(action));
+				}
+				else {
+					write("Die Schuhe haben im Schrank keinen Platz mehr.^");
+					return(1);
+				}
+				break;
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class schrank:stditem {
+	setShort("+Schuhschrank,+Schrank,-Wand");
+	with(hidden,container,enterable,openable,closeable);
+	moveto(treppeC);
+	int onAction(int action) {
+		string s;
+		int aendern;
+		switch(action) {
+			case(A_EXAMINE);
+				s=(has(open)) ? "offen" : "geschlossen";
+				s="Das größte IKEA Modell bietet gerade Platz genug für alle Schuhe deiner Nachbarin.
+					Der Schuhschrank ist "+s+". ";
+				if (has(open) && objectsInside(schrank)>0) {
+					schuhe.setShort("&mehrere Paare Damenschuhe");
+					s=s+contentList(schrank,"befindet sich ","befinden sich ",1)+".";
+				}
+				write(s+"^");
+				schuhe.setShort("&Damenschuhe,&Schuhe,+Schuh");
+				return(1);
+			case(A_DROPINTO); // lege dich in Schrank!
+			case(A_ENTER2);
+				if (action!=A_DROPINTO || player.isfirst()) {
+					if (!player.in(schrank)) {
+						if (!schrank.has(open)) {
+							write("(Du öffnest erst den Schuhschrank)^");
+							with(open);
+						}
+						if (schuhe.location()==schrank || schuhe.location()==thomas) {
+							s=(schuhe.location()==schrank) ? "Neben" : "Mit";
+							write(s+" den Schuhen hast du in dem Schrank keinen Platz.^");
+						}
+						else {
+							thomas.moveto(schrank);
+							write("Du zwängst dich in den Schuhschrank.^");
+						}
+					}
+					else {
+						write("Du bist doch schon in dem Schuhschrank.^");
+					}
+					return(1);
+				}
+				else {
+					return(super.onAction(action));
+				}
+				break;
+			case(A_EXIT3);
+				if (thomas.in(schrank)) {
+					if (!schrank.has(open)) {
+						write("(Du öffnest erst den Schuhschrank)^");
+						with(open);
+					}
+					thomas.moveto(treppeC);
+					write("Du steigst wieder aus dem Schuhschrank.^");
+				}
+				else {
+					write("Du bist doch gar nicht in dem Schuhschrank.^");
+				}
+				return(1);
+			default;
+				if ((schuhe.location()==schrank) && (action==A_OPEN || action==A_LOOKINTO)) {
+					schuhe.setShort("&mehrere Paare Damenschuhe,&Schuhe,+Schuh");
+					aendern=1;
+				}
+				int result = super.onAction(action);
+				if (aendern) {
+					schuhe.setShort("&Damenschuhe,&Schuhe,+Schuh");
+				}
+				return(result);
+		}
+	}
+}
+
+
+class mond:stditem {
+	setShort("+Mond,+Vollmond,-Vollmondnacht");
+	with(hidden);
+	moveto(treppeC);
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+				write("Auch ohne Flurlicht ist der Hausflur hell genug, um die Treppen gefahrlos hoch- und
+					runtergehen zu können. Bestimmt ist es auch hell genug, um dich von draußen zu sehen.^");
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+void fatalesEnde() {
+	string s;
+	if (!(player.in(schrank) && (!schrank.has(open)) && schuhe.location()==treppeA)) {
+		if (player.in(schrank) && (!schrank.has(open))) {
+			write("Du hörst Schritte auf der Treppe. Jemand betritt deine Wohnung.^^
+				\Verdammt, er ist getürmt. Los, nimm seinen Computer und dann nichts wie weg
+				hier.\^^Wieder Schritte auf der Treppe.^^\Heh, guck mal, die Schuhe hier. Da
+				steht doch ein ...\^^Die Schritte kommen wieder näher.^^* * *^");
+		}
+		player.moveto(wohnzimmer);
+		if (telefon.has(angerufen)) {
+			s="^\Thomas, hallo?\ Wenn Thomas einen neuen Film hat und deshalb nachts anruft,
+				ist er am nächsten Tag auch zu Hause. Jetzt mußtest du bei einer Nachbarin
+				schellen und stehst vor der angelehnten Wohnungstür.^^
+				\Thomas?\ rufst du noch einmal, während du deinen Kopf in die Wohnung steckst.^^";
+		}
+		else {
+			s="^Um neun Uhr hat das Telefon geklingelt. Dein ISDN Gerät zeigt die Nummer des
+				Anrufers. Es war Thomas' Nummer.^^\Klick.\^^Dann eine synthetische Stimme: \Ich rufe
+				aus der Wohnung Ihres Freundes Thomas an. Er bittet Sie, schnell zu ihm zu kommen.
+				Sie werden sehen, was zu tun ist.\^^\Klick.\^^";
+		}
+		s+="Thomas sitzt vor seinem Schreibtisch, Arme und Oberkörper über den Tisch gebeugt,
+			die Nase gegen den Monitor gepreßt. Über die Tastatur und bis auf den Teppich ist das
+			Blut aus dem Loch in seinem Kopf geflossen.^^*** Ende ***^";
+	}
+	else {
+		write("Du hörst Schritte auf der Treppe. Jemand betritt deine Wohnung.^^
+			\Verdammt, er ist getürmt. Los, nimm seinen Computer und dann nichts wie weg
+			hier.\^^Wieder Schritte auf der Treppe. Dann vergehen schlaflose Stunden, in denen
+			du dich nicht herauswagst.^^Aber der Mensch, der dich hier entdeckt, möchte nur
+			wissen, was du in seinem Schuhschrank suchst.^^*** Ende ***^");
+	}
+	write(s);
+	quit;
+}
+
+class klingel:stditem {
+	setShort("-Klingel,+Knopf,-Türklingel,-Türschelle,-Schelle");
+	with(hidden);
+	moveto(wohnzimmer);
+	int n,max;
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+				write("Die Klingel befindet sich über deiner Wohnungstür. Wenn du den Knopf neben der Tür
+					drückst, öffnet sich die Haustür.^");
+				return(1);
+			case(A_PRESS);
+				if (!agenten()) {
+					write("Die Klingel summt kurz, weiter passiert nichts.^");
+				}
+				else {
+					write("Du hörst, wie die Haustür aufgeht ...^^");
+					fatalesEnde();
+				}
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+	void daemon() {
+		object trepB;
+		n++;
+		if (n<max) {
+			if (player.room()==wohnzimmer) {  write("^Ding Dong, deine Türklingel läutet.^");
+			}
+			else {
+				// Spieler war schon in letzter Runde vor Haustuer und sieht beim
+				// ersten Klingeln Maenner nicht in Raumbeschreibung
+				trepB = treppeB;
+				if (thomas.in(trepB) && n==1 && trepB.n>0) {
+					write("^Die obere Hälfte der Haustür besteht aus Glas. Vor der Tür siehst du einen Wagen
+						parken. Zwei Männer in schwarzen Anzügen steigen aus und kommen auf die Tür zu.^");
+				}
+				write("^Du hörst deine Türklingel läuten.^");
+			}
+			if (n==max-1) {
+				write("^Glaubst du, <i>sie</> lassen sich von der Tür aufhalten?^");
+			}
+		}
+		else {
+			fatalesEnde();
+		}
+	}
+	// startet die Türklingel und laesst dem Spieler noch max Runden Zeit
+	void timeout() {
+		max=6+random(5);
+		startDaemon();
+		with(gehoert);
+	}
+}
+
+class haustuer:stditem {
+	setShort("-Haustür,-Tür,-Haustüre,-Türe,-Treppe,Glas,+Wagen");
+	with(hidden,openable,closeable);
+	moveto(treppeB);
+
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+			case(A_LOOKTHROUGH);
+				s=(agenten()) ? "Vor der Haustür siehst du zwei dunkel gekleidete Männer und den schwarzen
+					BMW, mit dem sie gekommen sind.^" : "Vor der Haustür liegt nur die leere Straße.^";
+				write(s);
+				return(1);
+			case(A_OPEN);
+				if (agenten()) {
+					write("Na gut. Vielleicht wollen die beiden ja nur deine Festplatte und dein Versprechen,
+						mit niemandem über diesen Abend zu sprechen.^");
+					fatalesEnde();
+				}
+				else {  write("Was willst du um diese Zeit auf der Straße?^");
+				}
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class treppeB:stdroom {
+	int n;
+	setShort("Erdgeschoß,-Treppe");
+
+	void goto(int dir, object x) {
+		if (dir!=D_EAST) {
+			super.goto(dir,x);
+		}
+		else {
+			haustuer.onAction(A_OPEN);
+		}
+	}
+
+	void description() {
+		string s;
+		s="Du befindest dich im Erdgeschoß. Die Haustür führt rechts hinaus auf die Straße. Treppen
+			führen hoch und runter in den Keller. ";
+		if (agenten()) {
+			s+="Die obere Hälfte der Haustür besteht aus Glas. ";
+			s+=(fenster.has(gesehen)) ? "Dahinter stehen die beiden Männer, die mit dem BMW gekommen sind.^" :
+				"Die beiden dunkel gekleideten Männer vor der Tür hast du noch nie gesehen, ebenso den schwarzen
+				BMW, der hinter ihnen geparkt ist. Die beiden Männer haben dich gesehen, einer drückt noch
+				deine Klingel.^";
+			if (!klingel.has(gehoert)) { // wenn noch keine Klingel gehoert, jetzt starten
+				klingel.stopTimer();
+				klingel.timeout();
+			}
+		}
+		else {
+			s+="^";
+		}
+		setLong(s);
+		super.description();
+		// visited wegnehmen, damit Agenten bei jedem Besuch gemeldet werden koennen
+		with(~visited);
+	}
+
+	// Fuer Meldung der Maenner vor der Tuer bei Beginn der Klingel: feststellen,
+	// ob Spieler in letzter Runde schon hier war, und sie dann nicht in der
+	// Raumbeschreibung mitbekommen hat
+	void beforeAction(int action) {
+		n=(thomas.location()==treppeB) ? n+1 : 0;
+	}
+
+	void init() {
+		addExit(D_DOWN,treppeA,treppeAB);
+		noway="Die Wohnungstüren deiner Nachbarn sind verschlossen. Um diese Zeit solltest du sie auch
+			besser nicht wecken.^";
+	}
+}
+
+
+
+class kellertuer:stditem {
+	setShort("-Kellertür,-Tür");
+	with(hidden,openable,closeable);
+	moveto(treppeA);
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				write("Hinter der Kellertür liegt eine Treppe, die hoch zum Hinterhof führt.^");
+				return(1);
+			case(A_OPEN);
+				if (agenten()) {
+					write("Du öffnest die Kellertür, eilst über den Hinterhof, kletterst über einen Zaun und
+						läufst noch lange die Straße dahinter hinab. Glaubst du, du bist ihnen entkommen?^^
+						*** Ende ***^");
+					klingel.stopDaemon();
+					telefon.stopDaemon();
+					quit;
+				}
+				else {  write("Du mußt nicht einfach weglaufen, noch nicht.^");
+				}
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class treppeA:stdroom {
+	setShort("+Keller,-Treppe");
+	setLong("Eine Treppe führt hinauf in den Hausflur. Links führt eine Kellertür aus dem Haus hinaus und über
+		eine Treppe hinauf zum Hinterhof.^");
+	void goto(int dir, object x) {
+		if (dir!=D_WEST) {
+			super.goto(dir,x);
+		}
+		else {  kellertuer.onAction(A_OPEN);
+		}
+	}
+}
+
+// ---------------------
+// Objekte im Wohnzimmer
+//----------------------
+
+class tisch:stditem {
+	setShort("+Schreibtisch,+Tisch");
+	with(hidden,supporter);
+	moveto(wohnzimmer);
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				s="Auf deinem Schreibtisch stehen ein Monitor, eine Tastatur, ein Telefon und eine Schreibtischlampe. Er hat eine
+					Schublade, die gerade ";
+				s+=(schublade.has(open)) ? "geöffnet " : "geschlossen ";
+				s+="ist. Unter ihm steht dein Computer.^";
+				setLong(s);
+				return(super.onAction(A_EXAMINE)); break;
+			case(A_SIT2);
+			case(A_DROPON);
+				if (player.isfirst()) {
+					write("Für dich ist auf dem Schreibtisch kein Platz mehr.^");
+					return(1);
+				}
+				else {  return(super.onAction(action));
+				}
+				break;
+			case(A_LOOKUNDER);
+				write("Unter dem Schreibtisch steht dein Computer.^");
+				return(1);
+			case(A_GETUNDER);
+				if (!agenten()) {  write("Es ist sehr unbequem unter dem Schreibtisch.^");
+				}
+				else {  write("Glaubst du, hier könntest du dich verstecken?^");
+				}
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class schublade:stditem {
+	setShort("-Schublade");
+	with(hidden,openable,closeable,container);
+	moveto(wohnzimmer);
+	int onAction(int action) {
+		if (action==A_DROPINTO && player.isfirst()) {
+			write("Du kannst dich nicht in die Schublade legen.^");
+			return(1);
+		}
+		else {  return(super.onAction(action));
+		}
+	}
+}
+
+class kalender:stditem {
+	setShort("+Kalender,Buch");
+	with(takeable);
+	moveto(schublade);
+	int n;
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+				write("In deinem Kalender notierst du neben Terminen auch die Adressen und Telefonnummern von Bekannten.^");
+				return(1);
+			case(A_READ);
+				if (player.room()!=treppeC || treppeC.isLight()) {
+					write("Du hast im Adreßteil gerade die Seite mit dem Buchstaben C aufgeschlagen. Hier steht nur
+						ein Name und die zugehörige Telefonnummer:^Claudia 720049^");
+					if (n>0) {
+						write("^(Ja, hier stehen noch mehr Namen und Nummern drin, aber die von Claudia ist vielleicht
+							die einzige, die du um diese Zeit bedenkenlos wählen kannst, ohne dir Feinde zu machen.)^");
+					}
+					n++;
+				}
+				else {
+					write("Hier ist es zu dunkel.^");
+				}
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class tastatur:stditem {
+	setShort("-Tastatur");
+	with(hidden);
+	moveto(wohnzimmer);
+	int onAction(int action) {
+		write("Die Tastatur mußt du nicht erwähnen, um deinen Computer zu bedienen. Betrachte
+			einfach die Programmfenster auf dem Monitor.^");
+		return(1);
+	}
+}
+
+class monitor:stditem {
+	setShort("+Monitor,+Bildschirm,&Programmfenster");
+	with(hidden);
+	moveto(wohnzimmer);
+	int onAction(int action) {
+		object progress;
+		switch(action) {
+			case(A_EXAMINE);
+				if (computer.has(on)) {
+					progress = fortschritt;
+					if (progress.p<100) {
+						write("Vier Fenster überlappen sich auf deinem Bildschirm. Der Videoplayer zeigt immer noch den Abspann
+							von Mistfall. Das Mailprogramm zeigt den leeren Posteingang. Wenn eine neue E-Mail ankommt, wird
+							ihr Subject automatisch angezeigt. Im Browser zeigt die Downloadseite des Filmforums die Titel mit
+							dem Anfangsbuchstaben M. Du hast Mistfall II angeklickt, und in einem weiteren Fenster zeigt ein
+							länger werdender Balken, daß bereits "+progress.p+" Prozent des Films auf deiner Festplatte
+							angekommen sind.^^Um eines der Programme zu bedienen, tippe einfach ÖFFNE VIDEO, MAIL, FORUM oder
+							DOWNLOAD.^");
+					}
+					else {
+						write("Drei Fenster überlappen sich auf deinem Bildschirm. Der Videoplayer zeigt immer noch den Abspann
+							von Mistfall. Das Mailprogramm zeigt den leeren Posteingang. Wenn eine neue E-Mail ankommt, wird
+							ihr Subject automatisch angezeigt. Im Browser zeigt die Downloadseite des Filmforums die Titel mit
+							dem Anfangsbuchstaben M.^^Um eines der Programme zu bedienen, tippe einfach ÖFFNE VIDEO, MAIL
+							oder FORUM.^");
+					}
+				}
+				else {  write("Solange dein Computer ausgeschaltet ist, bleibt der Monitor völlig uninteressant.^");
+				}
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+// --------------------------------
+// Die Programme auf dem Bildschirm
+// --------------------------------
+
+class fortschritt:stditem {
+	setShort("-Fortschrittsanzeige,-Anzeige,+Download");
+	with(hidden);
+	moveto(wohnzimmer);
+	int p=73;
+	int onAction(int action) {
+		string s;
+		if (computer.has(on)) {
+			switch(action) {
+				case(A_OPEN);
+				case(A_EXAMINE);
+					s=(p<100) ? "Die Fortschrittsanzeige zeigt "+p+" Prozent.^" : "Der Download ist beendet. Das
+						Anzeigefenster wurde wieder geschlossen.^";
+					write(s);
+					return(1);
+				default;
+					return(super.onAction(action));
+			}
+		}
+		else {  write("Du mußt erst den Computer wieder einschalten.^");
+		}
+	}
+	void daemon() {
+		if (p<100) { p+=(1+random(6));
+		}
+		if (p>=100) {
+			if (player.room()==wohnzimmer) {
+				write("^Auf deinem Bildschirm erreicht die Fortschrittsanzeige 100 Prozent. Das Downloadfenster
+					blinkt kurz und verschwindet dann automatisch.^");
+			}
+			else {
+				write("^Dein Computer müßte langsam mit dem Download fertig sein.^");
+			}
+			stopDaemon();
+			telefon.startTimer(1+random(3));  // Telefon nach 1-3 Runden klingeln lassen
+			maenner.startDaemon();  // Agenten vor Fenster/Tuer erscheinen lassen
+		}
+	}
+	void init() {
+		startDaemon();
+	}
+}
+
+class uhr:stditem {
+	setShort("-Uhr,-Wand");
+	with(hidden);
+	moveto(wohnzimmer);
+
+	void weiter(int minuten) {
+		setTime(time()+minuten,1);
+	}
+
+	string zeit() {
+		int stunden, minuten;
+		string ss, mm;
+
+		minuten = time();
+		stunden = minuten / 60;
+		minuten = minuten - stunden * 60;
+
+		if (stunden>23) {
+			stunden=0;
+		}
+		if (stunden>9) {
+			ss = "" + stunden;
+		}
+		else {
+			ss = "0" + stunden;
+		}
+		if (minuten>9) {
+			mm = "" + minuten;
+		}
+		else {
+			mm = "0" + minuten;
+		}
+
+		return(ss + ":" + mm);
+	}
+
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+			case(A_LOOKON);
+				write("Deine Digitaluhr hängt an der Wand und zeigt "+zeit()+".^");
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+	void daemon() {
+		weiter(1+random(5));
+	}
+	void init() {
+		startDaemon();
+	}
+}
+
+class video:stditem {
+	setShort("Video,+Film,+Abspann");
+	with(hidden);
+	moveto(wohnzimmer);
+
+	int onAction(int action) {
+		string s;
+		if (computer.has(on)) {
+			switch(action) {
+				case(A_OPEN);
+				case(A_EXAMINE);
+					if (fortschritt.p<100) {
+						write("Dein Videoplayer zeigt immer noch den Abspann des ersten Teils.^");
+					}
+					else {
+						if (!has(gesehen)) {
+							s="Mistfall II ist auf deiner Festplatte angekommen, und du öffnest ihn mit dem
+								Videoplayer. Wird Captain John Raven den Spaniern entkommen und Prinzessin Viviane aus den
+								Händen der Sklavenhändler befreien können?^^Kein Titel, keine Musik, kein Captain John.^^";
+							uhr.weiter(35);
+							mail.startTimer(1);
+							with(gesehen);
+						}
+						s+="Ein Mann mittleren Alters sitzt in einem kahlen Raum an einem Tisch. Er trägt einen dunklen, aber
+							zerknitterten Anzug und schaut erschöpft in die Kamera. Aus dem Off ist eine Frauenstimme zu hören.
+							Sie stellt Fragen, ungeduldig, verärgert.^^
+							Der Mann forscht für die Digital Defense Industries in Houston. Auf dem Flug nach Frankfurt habe
+							ihn ein Dr. Tashoro begleitet, behauptet die Frau. Wo befindet er sich? Die Frau spricht
+							von Daten auf einem Laptop des Mannes, nennt Titel von Berichten, fragt nach Kennwörtern. Und
+							immer wieder Fragen nach der Zusammenarbeit des Mannes mit Dr. Tashoro.^^
+							Das Verhör muß lange vor Beginn der Aufzeichnung begonnen haben. Jeder Widerstand des Mannes
+							scheint gebrochen. Er weicht nicht aus, behauptet nur selten, etwas nicht zu wissen.^^
+							Nach fünfunddreißig Minuten bricht die Aufnahme ab. Das waren keine Schauspieler. Du ahnst, daß
+							die Aufnahme nicht für dich bestimmt ist.^";
+					}
+					write(s);
+					return(1);
+
+				default;
+					return(super.onAction(action));
+			}
+		}
+		else {
+			write("Du mußt erst den Computer wieder einschalten.^");
+		}
+	}
+}
+
+class forum:stditem {
+	setShort("Forum,+Browser");
+	with(hidden);
+	moveto(wohnzimmer);
+	int onAction(int action) {
+		string s;
+		if (computer.has(on)) {
+			switch(action) {
+				case(A_OPEN);
+					write("moviz.net ist die kostenlose Filmtauschbörse für Insider. Damit sie das bleibt, liefert
+						Google auch keinen Hinweis auf sie. Du hast dich durch ungezählte Warez- und Free XXX-Sites
+						geklickt, um zu ihr zu gelangen. Jetzt zeigt dein Browser die Liste der angebotenen Filmtitel
+						mit dem Anfangsbuchstaben M, sie reicht von Mad Max bis Mystic River. Hinter jedem Filmtitel
+						steht der Username des Anbieters. Der Link zu Mistfall II wurde invers markiert, als du ihn
+						angeklickt hast. Angeboten wird der Film von einer Lady Mu.^");
+					return(1);
+				default;
+					return(super.onAction(action));
+			}
+		}
+		else {  write("Du mußt erst den Computer wieder einschalten.^");
+		}
+	}
+}
+
+
+class filme:stditem {
+	setShort("Mad Max,Mystic River");
+	with(hidden);
+	moveto(wohnzimmer);
+	int onAction(int action) {
+		if (computer.has(on)) {
+			switch(action) {
+				case(A_EXAMINE);
+					write("Bis auf Mistfall II kennst du schon alle Filme auf der Liste.^");
+					return(1);
+				default;
+					return(super.onAction(action));
+			}
+		}
+		else {  write("Du mußt erst den Computer wieder einschalten.^");
+		}
+	}
+}
+
+class mail:stditem {
+	setShort("-Mail,-Mitteilung,Postfach");
+	with(hidden);
+	moveto(wohnzimmer);
+	int first=1;
+	string s;
+	int onAction(int action) {
+		if (computer.has(on)) {
+			switch(action) {
+				case(A_OPEN);
+				case(A_READ);
+				case(A_EXAMINE);
+					if (has(mail)) {
+						if (first) {
+							s=uhr.zeit();
+							first=0;
+						}
+						write(" Subject: Eine moviz.net Mitteilung^    From: lady_mu@moviz.net^Reply To:
+							lady_mu@moviz.net^    Date: 13.10.2006 "+s+"^      To: tommy75@inetz.de^^
+							Sie haben geschaut :-(^^-- Lady Mu^");
+					}
+					else {
+						write("Dein Postfach ist leer.^");
+					}
+					return(1);
+				default;
+					return(super.onAction(action));
+			}
+		}
+		else {  write("Du mußt erst den Computer wieder einschalten.^");
+		}
+	}
+	void timeout() {
+		if (computer.has(on) && player.room()==wohnzimmer) {
+			write("^Eine neue Mail ist in deinem Postfach angekommen. Das Subject lautet: \Eine moviz.net
+				Mitteilung\.^");
+			with(mail);
+		}
+	}
+}
+
+class computer:stditem {
+	setShort("+Computer,+PC,+Compi");
+	with(hidden,switchable,on);
+	moveto(wohnzimmer);
+	int onAction(int action) {
+		int power;
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				write("Dein Computer ist nicht mehr das neueste Modell. Auf dem Vorgänger hast du vor Jahren
+					einmal einen Space Invader Clone geschrieben. Heute nutzt du den Computer fast nur noch als
+					Schreibmaschine, für Musik und Filme aus dem Netz und für gelegentliche Spiele, die nicht
+					nach modernster Hardware verlangen.^");
+				return(1);
+			case(A_OPEN);
+				if (computer.has(on)) {
+					write("Der Lüfter in deinem Computer wirbelt viel Staub über die Platinen. Wenn das
+						Gehäuse geöffnet ist, ist sein Geräusch nicht zu überhören. Du schließt ihn also
+						wieder.^");
+				}
+				else {
+					write("Der Staub in deinem Computer ist jetzt wirklich unwichtig.^");
+				}
+				return(1);
+			default;
+				power=has(on);
+				return(super.onAction(action));
+				if (!has(on) && power) {  // ausgeschaltet?
+					mail.stopTimer();
+					if (fortschritt.p<100) {
+						fortschritt.stopDaemon();
+						write("^Dein Computer hat alle Verbindungen zur Außenwelt beendet, und irgendwo da draußen
+							verliert ein anderer Computer die Spur eines Datenpakets, bevor er dessen Empfänger
+							ausmachen kann.^^*** Ende ***^");
+						quit;
+					}
+				}
+				if (has(on) && !power) {  // eingeschaltet?
+					s="^Auf dem Bildschirm erscheinen wieder die zuletzt geöffneten Programme.";
+					if (!mail.has(mail)) {
+						mail.with(mail);
+						s+=" In deinem Postfach ist eine Mail eingegangen.";
+					}
+					write(s+"^");
+				}
+		}
+	}
+}
+
+
+class telefon:stditem {
+	setShort("Telefon,+Hörer");
+	with(hidden);
+	moveto(wohnzimmer);
+	int n,max;
+	void beforeAction(int action) {
+		if (has(abgenommen) && action!=A_TYPE && action!=A_PUTDOWN && action!=A_TAKE) {
+			write("(Du legst den Hörer wieder auf)^");
+			with(~abgenommen);
+		}
+	}
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				write("Es ist ein ganz gewöhnliches Telefon. Um einen Anruf anzunehmen, nimm einfach den Hörer ab.
+					Um eine Nummer zu wählen, nimm erst den Hörer ab und TIPPE dann die Telefonnummer ein.^");
+				return(1);
+			case(A_PHONE);
+			case(A_TAKE);
+				if (n>0) {  // wenn Telefon klingelt
+					s="Du nimmst den Telefonhörer ab.^^\Klick ... Klick ...\^^
+						Dann eine synthetische Stimme: \";
+					s+=(video.has(gesehen)) ? "Sie müssen vergessen, was sie gesehen und gehört haben." :
+						"Sie haben etwas, das uns gehört.";
+					s+=" Klick.\^^Du legst auf, als du nur noch das Amtszeichen hörst.^";
+					write(s);
+					with(gehoert);
+					n=0;
+					stopDaemon();
+					klingel.startTimer(2+random(3));  // Tuerklingel aktivieren
+				}
+				else {
+					if (!has(abgenommen)) {
+						write("Du hältst jetzt den Telefonhörer an dein Ohr.^");
+						with(abgenommen);
+					}
+					else {  write("Du hältst den Hörer doch schon.^");
+					}
+				}
+				return(1);
+			case(A_PUTDOWN);
+				write("Du legst den Hörer wieder auf.^");
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+	void daemon() {
+		if (!has(abgenommen)) { // damits nicht direkt nach abnehmen losgehen kann
+			n++;
+			if (n<max) {
+				if (player.room()==wohnzimmer) {  write("^Ring ... Ring, dein Telefon klingelt.^");
+				}
+				else {  write("^Du hörst das Telefon in der Wohnung klingeln.^");
+				}
+			}
+			else {
+				write("^Das Telefon hört auf zu klingeln.^");
+				with(gehoert);
+				stopDaemon();
+				n=0;
+				klingel.startTimer(2+random(2));  // und weiter mit der Klingel
+			}
+		}
+	}
+	// laesst das Telefon max-mal klingeln
+	void timeout() {
+		max=6+random(5);
+		startDaemon();
+	}
+}
+
+// Der Stuhl ist eine Ablage, auf der sich immer nur ein Objekt befindet.
+class stuhl:stditem {
+	setShort("+Schreibtischstuhl,+Stuhl");
+	setLong("Ein einfacher Schreibtischstuhl. Leider läßt er sich nicht mehr in der Höhe verstellen,
+		sondern rutscht mit dir immer wieder runter.^");
+	with(hidden,supporter,open);  // muss open haben, damit Spieler etwas sehen kann, wenn er drauf sitzt
+	moveto(wohnzimmer);
+	void stehauf() {
+		write("(Du stehst erst auf)^");
+		player.moveto(wohnzimmer);
+	}
+
+	void keinPlatz() {
+		string s;
+		s=(items()>1) ? "liegen" : "liegt";
+		write("Auf dem Stuhl "+s+" schon ");
+		longList(stuhl,C_NOM);
+	}
+
+	int onAction(int action) {
+		object x;
+		switch(action) {
+			case(A_SIT2);
+				if ((items()==0) || (player.in(stuhl))) {
+					fetch(x,x.isfirst(),0) {}
+						if (x.has(takeable) || (x==player)) {
+							if (!x.in(stuhl)) {
+								write("Du setzt <den x> auf den Schreibtischstuhl.^");
+								x.moveto(stuhl);
+							}
+							else {  write("<Der x> sitzt doch schon auf dem Stuhl.^");
+							}
+						}
+						else {  write("Das geht leider nicht.^");
+						}
+					}
+					else {
+						keinPlatz();
+						return(1);
+					}
+					return(1);
+				case(A_DROPON);
+					if (player.isfirst()) {
+						write("Du kannst dich nicht auf den Stuhl legen.^");
+						return(1);
+					}
+					else {  return(super.onAction(action));
+					}
+					break;
+				default;
+					return(super.onAction(action));
+				}
+		}
+
+	}
+
+	class bett:stditem {
+		setShort("Bett");
+		setLong("Es ist ein altes, aber sehr bequemes Metallbett.^");
+		with(hidden,container,enterable,open);
+		moveto(wohnzimmer);
+		int onAction(int action) {
+			object x;
+			if (player.in(stuhl)) {
+				stuhl.stehauf();
+			}
+			switch(action) {
+				case(A_DROPON);
+				case(A_DROPINTO);
+				case(A_SIT2);
+					fetch(x,x.isfirst(),0) {}
+						if (x!=thomas) {
+							if (x.has(takeable)) {
+								if (!x.in(bett)) {
+									write("Du legst <den x> in das Bett.^");
+									x.moveto(bett);
+								}
+								else {  write("<Der x> befindest dich doch schon in dem Bett.^");
+								}
+							}
+							else {  write("?Das geht leider nicht.^");
+							}
+						}
+						else { x=thomas; x.onAction(A_SLEEP);
+						}
+						return(1);
+					case(A_GETUNDER);
+						if (!agenten()) {  write("Bequemer ist es auf dem Bett.^");
+						}
+						else {  write("Glaubst du, hier könntest du dich verstecken?^");
+						}
+						return(1);
+					default;
+						return(super.onAction(action));
+					}
+			}
+		}
+
+		class kueche:stditem {
+			setShort("-Küchenzeile,-Küche,-Zeile");
+			with(hidden);
+			moveto(wohnzimmer);
+			int first=1;
+			int onAction(int action) {
+				string s;
+				if (player.in(stuhl)) {
+					stuhl.stehauf();
+				}
+				switch(action) {
+					case(A_GOTO);
+					case(A_EXAMINE);
+						s="Deine Küche besteht aus einer Spüle, einem Kühlschrank und einem Ofen.";
+						s+=(verpackung.in(spuele)) ? " Du hast dein Essen heute beim China Man bestellt und dein Geschirr
+							gespült, bevor du dich an den Computer gesetzt hast. Die Verpackung des Chop Suey liegt noch auf
+							der Spüle.^" : "^";
+						write(s);
+						first=0;  // Verpackung ist jetzt bekannt
+							return(1);
+					default;
+						return(super.onAction(action));
+				}
+			}
+		}
+
+		class kuehlschrank:stditem {
+			setShort("+Kühlschrank");
+			with(hidden,openable,closeable);
+			moveto(wohnzimmer);
+			int onAction(int action) {
+				write("Der kleine weiße Kühlschrank spielt jetzt keine Rolle.^");
+				halt(1);
+				return(1);
+			}
+		}
+
+		class ofen:stditem {
+			setShort("+Ofen");
+			with(hidden,switchable);
+			moveto(wohnzimmer);
+			int onAction(int action) {
+				write("Dein Ofen spielt jetzt keine Rolle.^");
+				halt(1);
+				return(1);
+			}
+		}
+
+		class lampe:stditem {
+			setShort("-Lampe");
+			with(hidden,switchable,on);
+			moveto(wohnzimmer);
+			int onAction(int action) {
+				switch(action) {
+					case(A_SWITCHOFF);
+						write("Besser nicht, dann wird es hier zu dunkel.^");
+						return(1);
+					default;
+						return(super.onAction(action));
+				}
+			}
+		}
+
+		class spuele:stditem {
+			setShort("-Spüle");
+			setLong("Du hast heute gespült, deshalb ist die Spüle jetzt sauber.^");
+			with(hidden,supporter);
+			moveto(wohnzimmer);
+			int onAction(int action) {
+				if (player.in(stuhl) || player.in(bett)) {
+					stuhl.stehauf();
+				}
+				switch(action) {
+					case(A_DROPON);
+						if (player.isfirst()) {
+							write("Dafür ist die Spüle zu klein.^");
+							return(1);
+						}
+						else {  return(super.onAction(action));
+						}
+						break;
+					default;
+						if ((action==A_EXAMINE) && (kueche.first)) {
+							kueche.onAction(A_EXAMINE);
+							return(1);
+						}
+						else {
+							return(super.onAction(action));
+						}
+				}
+			}
+		}
+
+		class maenner:stdcreature {
+			setShort("&Männer,&Killer");
+			with(hidden);
+			string nichtda="Du kannst die Männer hier nicht sehen.^";
+			int onAction(int action) {
+				if (player.room()==wohnzimmer || player.room()==treppeB) {
+					switch(action) {
+						case(A_EXAMINE);
+							write("Du hast diese beiden zwar noch nie gesehen, aber du kennst ihren Typ aus genügend
+								Filmen. Unter ihren schwarzen Anzügen verbergen sie ihre schallisolierten Kanonen, das
+								weißt du genau.^");
+							return(1);
+						case(A_TELL);
+						case(A_ASK);
+							write("Die beiden sind nicht gekommen, um dir zuzuhören.^");
+							return(1);
+						case(A_GIVE);
+						case(A_KISS);
+						case(A_TOUCH);
+						case(A_SMELL2);
+							write("Komm denn beiden besser nicht zu nahe.^");
+							return(1);
+							break;
+						case(A_KILL);
+							write("Ach, und wie? Die beiden sind bewaffnet.^");
+							break;
+						default;
+							return(super.onAction(action));
+					}
+				}
+				else {  write(nichtda);
+				}
+			}
+			int onOrder(int action) {
+				if (player.room()==wohnzimmer || player.room()==treppeB) {
+					write("Zwecklos. Die hören nicht auf dich.^");
+				}
+				else {
+					write(nichtda);
+					return(1);
+				}
+			}
+			void daemon() {
+				if (agenten() && player.room()!=room()) {
+					moveto(player.room());
+				}
+			}
+		}
+
+		class fenster:stditem {
+			setShort("Fenster");
+			with(hidden,openable,closeable,~open);
+			moveto(wohnzimmer);
+			int first=1;
+			int onAction(int action) {
+				string s;
+				if (player.in(stuhl)) {
+					stuhl.stehauf();
+				}
+				switch(action) {
+					case(A_EXAMINE);
+					case(A_LOOKINTO);
+					case(A_LOOKTHROUGH);
+						s="Durch das Fenster schaust du auf die Straße vor dem Haus hinab. ";
+						if (!agenten()) {
+							s+="Es ist keine belebte Hauptstraße, mehrere Parkplätze vor dem Haus sind auch um
+								diese Zeit noch frei.^";
+							first=0;
+						}
+						else {
+							with(gesehen);
+							if (!first) {  // schon vor dem Film aus dem Fenster geschaut
+								s+="Bist du sicher, daß der schwarze BMW vorhin schon vor dem Haus stand? Die beiden
+									Männer, die neben ihm stehen, hast du jedenfalls noch nie gesehen. Sie schauen auf
+									das Haus, und du spürst, daß es besser ist, ihren Blicken nicht zu begegnen.^";
+							}
+							else {
+								s+="Ein schwarzer BMW parkt direkt vor dem Haus. Weder den Wagen noch die beiden Männer,
+									die daneben stehen und am Haus hochschauen, hast du hier schon einmal gesehen.^";
+							}
+						}
+						write(s);
+						return(1);
+					case(A_OPEN);
+					case(A_CLOSE);
+						if (!video.has(gesehen)) {
+							return(super.onAction(action));
+						}
+						else {
+							write("Versuche besser nicht, die Aufmerksamkeit der beiden Männer vor dem Haus auf
+								dich zu ziehen.^");
+						}
+						return(1);
+					case(A_EXIT2);
+					case(A_EXIT3);
+						s=(has(open)) ? "Es sind keine zehn Meter nach unten, aber du bist nicht schwindelfrei.^" :
+							"Das Fenster ist aber noch geschlossen.^";
+						write(s);
+						return(1);
+					default;
+						return(super.onAction(action));
+				}
+			}
+		}
+
+		class keks:stditem {
+			setShort("+Glückskeks,+Keks");
+			with(takeable,hidden);
+			moveto(verpackung);
+			int first=1;
+			int onAction(int action) {
+				object verpack;
+				verpack = verpackung;
+				if (verpack.first) { // Verpackung schon untersucht?
+					if (first) {
+						with(~hidden);
+						switch(action) {
+							case(A_EXAMINE);
+								write("Er ist klein, rund und sehr trocken. Seine Jahrtausende alte Rezeptur
+									ist ihm wirklich nicht anzusehen.^");
+								return(1);
+							case(A_EAT);
+								write("Du brichst den Keks in zwei Hälften und ziehst in der Mitte eine kleine
+									Papierrolle heraus, bevor du den trockenen Keks aufißt.^");
+								papier.moveto(player);
+								first=0;
+								with(hidden);
+								return(1);
+							case(A_SMELL2);
+								write("Wie trockene Kekse so riechen.^");
+								return(1);
+							default;
+								return(super.onAction(action));
+						}
+					}
+					else {
+						write("Du hast den Glückskeks doch schon gegessen.^");
+					}
+				}
+				else {
+					if (isfirst()) {  // keine Meldung bei TAKEALL
+						write("Ich kann hier keinen Keks entdecken.^");
+					}
+					return(1);
+				}
+			}
+		}
+
+		class verpackung:stditem {
+			setShort("-Verpackung,-Pappe,-rot* Schachtel,-rot* Pappschachtel,Chop Suey");
+			with(takeable,container,open);
+			moveto(spuele);
+			int first;
+			int onAction(int action) {
+				string s;
+				if ((player.in(stuhl) || player.in(bett)) && (location()!=player.location())) {
+					stuhl.stehauf();
+				}
+				switch(action) {
+					case(A_EXAMINE);
+						s="Dein Chop Suey war in einer roten Pappschachtel verpackt. Unter einem goldenen Drachen
+							steht <i>Wei Chinesische Spezialitäten</>.";
+						s+=(keks.in(verpackung) && keks.first) ? " Ein Glückskeks liegt noch in der Schachtel.^" : "^";
+						keks.with(~hidden);
+						write(s);
+						first=1;
+						return(1);
+					case(A_SMELL2);
+						write("Die Verpackung riecht noch etwas nach Fett.^");
+						return(1);
+					default;
+						if (action==A_DROPINTO && schuhe.isfirst()) {
+							write("Die Schuhe passen doch nicht in die Verpackung.^");
+							return(1);
+						}
+						else {
+							return(super.onAction(action));
+						}
+				}
+			}
+		}
+
+		class papier:stditem {
+			setShort("-Papierrolle,Papier,-Rolle");
+			with(takeable);
+			int onAction(int action) {
+				string s;
+				switch(action) {
+					case(A_EXAMINE);
+					case(A_READ);
+						if (player.room()!=treppeC || treppeC.isLight()) {
+							if (fortschritt.p<100) {  s="Schalte deinen Computer aus, wenn es schnell gehen soll.
+									Anderenfalls lies mich später noch einmal";
+							}
+							else {
+								if (fenster.has(gesehen)) { s="Schau mal aus dem Fenster";
+								}
+								else {  s=(random(2)==0) ? "Verschwinde in den Keller" :
+										"Im Keller werden die Schuhe nicht gefunden";
+								}
+							}
+							write("In winziger Schrift steht auf der Papierrolle: <i>"+s+"</>.^");
+						}
+						else {
+							write("Hier ist es zu dunkel.^");
+						}
+						return(1);
+					default;
+						return(super.onAction(action));
+				}
+			}
+		}
+
+
+		class thomas:stdcreature {
+			setShort("$Thomas,mich,dich,mir,dir");
+			moveto(stuhl);
+			with(takeable);
+			int onAction(int action) {
+				object x;
+				if ((action<10) && (in(stuhl) || in(bett))) {
+					write("(Du stehst erst auf)^");
+					moveto(wohnzimmer);
+				}
+				switch(action) {
+					case(A_EXAMINE);
+						write("Dein Name ist Thomas Mayer. Außerhalb deines durchschnittlichen Angestelltenlebens bist du
+							ein leidenschaftlicher Filmfan.^");
+						return(1);
+					case(A_EXAMINEALL);
+						write("Untersuche bitte ein Objekt nach dem anderen.^");
+						return(1);
+					case(A_STANDUP);
+					case(A_EXIT);
+						if ((in(stuhl)) || (in(bett))) {
+							write("Du stehst auf.^");
+							moveto(wohnzimmer);
+						}
+						else {
+							if (location()==wohnzimmer) {
+								wohnzimmer.goto(D_WEST,thomas);
+							}
+							else {
+								if (location()==schrank) {
+									schrank.onAction(A_EXIT3);
+								}
+								else {
+									write("Ich bin nicht sicher, wo du hier herausgelangen möchtest.^");
+								}
+							}
+						}
+						return(1);
+					case(A_SIT1);
+					case(A_ENTER);
+						if (room()==wohnzimmer) {
+							if ((stuhl.items()==0) || (in(stuhl))) {
+								if ((!in(stuhl)) && (!in(bett))) {
+									write("Du setzt dich auf den Schreibtischstuhl.^");
+									moveto(stuhl);
+								}
+								else {  write("Du sitzt doch schon.^");
+								}
+							}
+							else {  stuhl.keinPlatz();
+							}
+						}
+						else {
+							if (location()==treppeC) {  schrank.onAction(A_ENTER2);
+							}
+							else {  write("Ich bin nicht sicher, wo du hier rein möchtest.^");
+							}
+						}
+						return(1);
+					case(A_TYPE);
+						// type kann alternativ auch in telefon.beforeAction eingebaut werden
+						if (telefon.has(abgenommen)) {
+							if (number==720049) {
+								if (agenten() || telefon.has(angerufen)) {
+									write("7-2-0-0-4-9. Tüüt ... Tüüt ...^^
+										Irgendeine seltene Verbindungsstörung läßt Anrufer und Angerufene die
+										Gespräche weitentfernter Fremder sehr leise und fast unverständlich mithören.
+										Das hast du schon einmal erlebt, warst aber sicher, im Zeitalter von ISDN und DSL
+										seien solche Störungen nicht mehr möglich.^^
+										Es sind mehr als zwei Stimmen, und es ist keine technische Störung, die dich
+										mithören läßt. Wie auf ein Kommando verstummen sie. Für einen Augenblick glaubst du,
+										die Atemzüge digitaler Spürhunde in der Leitung zu hören. Du ahnst, daß sie
+										nur auf ein Wort von dir warten.^^Als das Amtszeichen wieder zu hören ist,
+										legst du auf.^");
+									telefon.with(~abgenommen);
+								}
+								else {
+									write("\Thomas? Weißt du wie ... den zweiten Teil von Mistfall? ... nein, noch nicht ...
+										Schön, wenn du morgen Zeit hast, komme ich vorbei ... hatte vorhin noch Training,
+										bin total müde ... \^^Ihr verabschiedet euch, und du legst den Hörer wieder auf.^");
+									telefon.with(~abgenommen,angerufen);
+								}
+							} else {
+								if (number==110) {
+									if (!agenten()) {
+										write("... \Sie wissen nicht, warum sie die Polizei rufen? Hören Sie, so etwas
+											ist strafbar. Legen Sie sich besser wieder ins Bett.\^^Du legst wieder auf.^");
+									}
+									else {
+										write("Tüüt ... Tüüt ... Du hörst eine Stimme vom Band: \Glauben Sie wirklich,
+											die Polizei kann Ihnen jetzt noch helfen? Die Polizei wird nicht einmal erfahren,
+											daß es Sie gegeben hat.\^^\Klick.\^^Du legst wieder auf.^");
+									}
+								}
+								else {  write("\Kein Anschluß unter dieser Nummer ... \^");
+								}
+							}
+						}
+						else {  write("Du mußt den Hörer erst abnehmen.^");
+						}
+						return(1);
+					case(A_TAKEALL);
+						if ((room()==wohnzimmer) && (kueche.first)) { keks.with(~takeable);
+						}
+						return(super.onAction(action));
+						if (!keks.has(takeable)) { keks.with(~takeable);
+						}
+						break;
+					case(A_SLEEP);
+						write("Du bist zwar müde, aber da ist auch noch ein neuer Film auf deiner Festplatte.^");
+						return(1);
+					case(A_HEAR);
+						if ((telefon.n>0 && telefon.n<telefon.max) || (klingel.n>0)) {
+							if (klingel.n>0) {  write("Du hörst die Türklingel läuten.^");
+							}
+							else {  write("Ring ... Ring ...^");
+							}
+						}
+						else {
+							write("Nichts. Was willst du um diese Zeit schon hören?^");
+						}
+						return(1);
+					case(A_THINK);
+						if (agenten()) {  write("Ja, wie konnte das passieren? Und was tust du jetzt?.^");
+						}
+						else {  write("Du denkst im Moment eigentlich nur an den neuen Film auf deiner Festplatte.^");
+						}
+						return(1);
+					case(A_FORGET);
+						if (agenten()) {  write("Wenn du das nur könntest.^");
+						}
+						else {  write("Warum?^");
+						}
+						return(1);
+					case(A_PRAY);
+						write("Zeus hat gerade wirklich wichtigere Dinge zu tun.^");
+						return(1);
+					case(A_NOTHING);
+						write("Du kommst dir jetzt selber etwas albern vor.^");
+						return(1);
+					case(A_SMELL1);
+					case(A_SMELL2);
+						write("Du nimmst keinen besonderen Geruch war.^");
+						return(1);
+					case(A_GOTO);
+						write("Bewege dich bitte mit den Himmelsrichtungen oder LINKS und RECHTS.^");
+						return(1);
+					case(A_HELP);
+						write("DOWNLOAD ist ein kleines Spiel ohne die sonst üblichen Rätsel. Wer alles gründlich
+							untersucht, wird schnell zu einem von mehreren möglichen Ausgängen gelangen.^^
+							DOWNLOAD ist mein Beitrag zum IF Grand Prix 2004 und entstand aufgrund des üblichen
+							Zeitmangels innerhalb von nur sechs Wochen. Interessierte finden nach dem Grand Prix auf meiner
+							Homepage unter www.oliver-berse.de auch den Quelltext. Für Fragen und Kommentare zum Spiel
+							bin ich per E-Mail unter oliver-berse@ollis-stern.de zu erreichen.^^Danken möchte ich noch
+							meinen Betatestern Maik Beta und Zoltan Carnovasch, die mir halfen, aus der ersten Version
+							ein Spiel zu machen. Für verbleibende Fehler bin ich natürlich allein verantwortlich.^");
+						return(1);
+					default;
+						return(super.onAction(action));
+				}
+			}
+		}
+
+		class koerper:stditem {
+			setShort("&Augen,+Nacken");
+			with(hidden);
+			moveto(thomas);
+			int onAction(int action) {
+				switch(action) {
+					case(A_EXAMINE);
+						write("Wenn du nach 22:00 Uhr vor deinem Computer sitzt, ignorierst du deinen Körper lieber.^");
+						return(1);
+					default;
+						return(super.onAction(action));
+				}
+			}
+		}
+
+		void main() {
+			setPlayer(thomas);
+			StatusLineFormat(3);
+			setTime(1360,1);
+			title="DOWNLOAD";
+			write("*** "+title+" ***^Version "+serial()+" Geschrieben 2004 von Oliver Berse^Tippe HILFE für
+				Infos zum Spiel^^Mistfall hat alles, was ein Abenteuerfilm braucht: Kostüme, Segelschiffe und
+				ebenso mutige wie romantische Helden und Heldinnen. Laut Forum ist der zweite Teil noch besser.
+				Als der Abspann über deinen Monitor zieht, hast du dich längst zu ihm durchgeklickt. Die
+				Fortschrittsanzeige zeigt 73 Prozent, die Uhr erst "+uhr.zeit()+". Du ignorierst deinen verspannten
+				Nacken und die müde werdenden Augen. Einen Film werden sie noch durchhalten, und morgen ist
+				sowieso ein freier Tag.^^");
+			wohnzimmer.description();
+		}

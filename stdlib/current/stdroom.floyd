@@ -1,0 +1,195 @@
+/*---------------------------------------------------------------------*/
+/* stdroom:                                                            */
+/* Basisklasse fuer Raeume                                             */
+/*---------------------------------------------------------------------*/
+/* Version 3.0.3 vom 16.10.2010 */
+
+class abstract stdroom:stdobject {
+	object exits[10];
+	with(scenery,light);
+	string darkness="Du kannst deine eigene Hand nicht vor den Augen sehen, so finster ist es hier.^";
+	string noway="Hier geht's nicht weiter.^";
+
+	/*---------------------------------------------*/
+	/* stellt fest, ob der Akteur etwas sehen kann */
+	/*---------------------------------------------*/
+	int isLight() {
+		object x = actor.location();
+		if (x.has(supporter)) {
+			x = x.location();
+		}
+		int n;
+		// wenn Raum nicht selbst Lichtquelle oder Akteur in Behaelter
+		if (!has(light) || x!=this) {
+			// pruefen ob eine Lichtquelle fuer den Akteur erreichbar ist
+			fetch (x,x.has(light),0) {
+				if (actor.scope(x)) {
+					n++;
+				}
+			}
+			return(n>0);
+		}
+		else {
+			return(1);
+		}
+	}
+
+	/*---------------------------*/
+	/* gibt Raumbeschreibung aus */
+	/*---------------------------*/
+	void description() {
+		object where;
+		int i;
+		// Ausgaenge in aktuellen Raum bewegen,
+		// damit sie fuer Parser erreichbar sind
+		where=this;
+		for (i=0;i<10;i++) {
+			if (exits[i]!=NULL) {
+				exits[i].moveto(where);
+			}
+		}
+		if (isLight()) {
+			/* 
+				Name und Beschreibung.
+				Der Zeilenumbruch vor dem Formatende behebt einen
+				unregelmaessig auftretenden Darstellungsfehler.
+			*/  
+			write("<b>" + getShort(C_NOM,0) + "^</b>");
+			i=(!has(visited) || isverbose);
+			if (i) {
+				write(getLong());
+			}
+			// und was hier sonst noch rumliegt,
+			// d.h. Klassen, die das Attribut hidden nicht haben
+			if (where.objectsInside()>0) {
+				string s = (i && has(linefeed)) ? "^" : "";
+				s += (i) ? "Weiterhin siehst du hier " : "Du siehst hier ";
+				write(s);
+				longList(where,C_ACC);
+			}
+			with(visited);
+		}
+		else {
+			write(darkness);
+		}
+	}
+
+	/*-----------------------------------------------------*/
+	/* Verbindet Raum in angegebener Richtung mit nextroom */
+	/*-----------------------------------------------------*/
+	void addExit(int dir, object nextroom, object exit) {
+		int revers;
+		exits[dir]=exit;
+		exit.from=this;
+		exit.to=nextroom;
+		if (nextroom!=NULL) {
+			switch(dir) {
+				case(D_NORTH);
+					revers=D_SOUTH;
+					break;
+				case(D_NORTHEAST);
+					revers=D_SOUTHWEST;
+					break;
+				case(D_EAST);
+					revers=D_WEST;
+					break;
+				case(D_SOUTHEAST);
+					revers=D_NORTHWEST;
+					break;
+				case(D_SOUTH);
+					revers=D_NORTH;
+					break;
+				case(D_SOUTHWEST);
+					revers=D_NORTHEAST;
+					break;
+				case(D_WEST);
+					revers=D_EAST;
+					break;
+				case(D_NORTHWEST);
+					revers=D_SOUTHEAST;
+					break;
+				case(D_UP);
+					revers=D_DOWN;
+					break;
+				case(D_DOWN);
+					revers=D_UP;
+			}
+			nextroom.exits[revers]=exit;
+		}
+	}
+
+	/*--------------------------------------------------------*/
+	/* Bewegt x (Akteur oder Fahrzeug) in angegebene Richtung */
+	/*--------------------------------------------------------*/
+	void goto(int dir, object x) {
+		object exit,nextroom;
+		int i;
+		exit=exits[dir];
+		if (exit!=NULL) {
+			if (!exit.has(open) && !exit.has(locked)) {
+				write("(<Der actor> <öffnest öffnet> erst <den exit>)^");
+				exit.with(open);
+			}
+			if (exit.has(open)) {
+				nextroom=(exit.from==this) ? exit.to : exit.from;
+				x.moveto(nextroom);
+				if (player==actor) {
+					nextroom.description();
+				}
+				else {
+					write("<Der actor> verläßt dich.^");
+				}
+			}
+			else {
+				write("<Der exit> muß erst geöffnet werden.^");
+			}
+		}
+		else {
+			write(noway);
+		}
+	}
+
+	/*----------------------------------------------------------------*/
+	/* Gibt Raumnamen in Statuszeile aus, wenn der Spieler sich nicht */
+	/* in einem Behaelter befindet                                    */
+	/*----------------------------------------------------------------*/
+	string StatusLine() {
+		string s;
+		s=isLight() ? getShort(C_NOM,0) : "Dunkelheit";
+		return(s);
+	}
+
+	/*---------------------------------------*/
+	/* Sucht nach benachbartem Raum goal und */
+	/* liefert entsprichende Richtung        */
+	/*---------------------------------------*/
+	int searchRoom(object goal) {
+		int i=0;
+		object exit, next=this;
+		this.with(seen);
+		while (i<9 && next!=goal) {
+			exit=this.exits[i];
+			if (exit!=NULL) {
+				next=(exit.to==this) ? exit.from : exit.to;
+			}
+			i++;
+		}
+		i=(next==goal) ? i-1 : -1;
+		return(i);
+	}
+
+	/*----------------------*/
+	/* Ereignisbehandlung   */
+	/*----------------------*/
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+				with(~visited);
+				description();
+				return(1);
+				
+			default;
+				return(super.onAction(action));
+		}
+	}
+}

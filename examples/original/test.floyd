@@ -1,0 +1,32 @@
+string zeit() {
+	int stunden, minuten;
+	string ss, mm;
+		
+	minuten = time();
+	stunden = minuten / 60;
+	minuten = minuten - stunden * 60;
+		
+	if (stunden>23) { 
+		stunden=0;
+	}
+	if (stunden>9) {  
+		ss = "" + stunden;
+	}
+	else {  
+		ss = "0" + stunden;
+	}
+	if (minuten>9) {  
+		mm = "" + minuten;
+	}
+	else {  
+		mm = "0" + minuten;
+	}
+		
+	return(ss + ":" + mm);
+}
+
+void main() {
+	zeit();	
+}
+
+

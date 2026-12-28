@@ -1,0 +1,837 @@
+/*
+===========================================================
+In den Tiefen des Zwenkauer Forsts
+Marco Köhler aka Waitsnake, 05.02.2012
+
+===========================================================
+*/
+
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+/**************************
+*  Eigene Defines/Verben  *
+***************************/
+
+#define A_HELP		815
+verb("hilfe|help|verb|verben",A_HELP,1);
+verb("gib|gebe #noun an #noun",A_GIVE,0);
+
+/**************************
+*  Anfang/Hauptprogramm  *
+**************************/
+
+void main() {
+    isverbose = 1;
+	write("<b>IN DEN TIEFEN DES ZWENKAUER FORST</b>^^");
+	write("<i>Ein Geburtstagscache für PhunkyNipple</i>^^");
+	write("<i>von Waitsnake</i>^^");
+	write("Los geht's! Nach einer schnellen Anfahrt und erfreulich kurzer Parkplatzsuche stehst du nun auf dem Parkplatz vor dem Zwenkauer Forst.
+		Eigentlich hast du ja heute gar keine Zeit, da du Geburtstag hast und noch viele andere Dinge erledigen musst. Aber irgendjemand hat genau in deiner Homezone einen neuen Cache gelegt und da juckt es dir natürlich in den Fingern deine Homezone wieder Heinzlfrei zu bekommen.
+		Leider waren im Listing keine Koordinaten angegeben und du hast das Rätsel auch noch nicht vollständig gelöst. Da du aber ein schlauer Fuchs bist, hast du ermittelt, dass nur hier in diesem Wald noch genug Platz vorhanden wäre für einen weiteren Cache. Du hoffst, dass du vor Ort den ein oder anderen Hinweis findest.^^
+        <i>Falls du noch nie ein Textadventure gespielt hast, tippe \hilfe\ um die wichtigsten Befehle anzuzeigen.</i>^^");
+	setPlayer(spieler);
+	spieler.moveto(Parkplatz);
+	Parkplatz.description();
+}
+
+/*************************
+*  Alle Personen        *
+*************************/
+
+class spieler:stdcreature {
+	setShort("Geocacher");
+	setLong("Ein abenteuerlicher Geocacher, nur mit der allernötigsten Grundausrüstung ausgestattet (Stifte, Taschenlampe mit 3 Watt LED, Kopflampe, Schweizer Taschenmesser, Multitool, GPS-Gerät, Greifer, Teleskop-Spiegel, Klappspaten, Draht... ...keine Sorge, dass wirst du in diesem Spiel nicht alles brauchen).^");
+	int onAction(int action) {
+		switch(action) {
+			case(A_HELP);
+		        string s = "Hilfe.^^";
+                s += "Wichtige Verben:^";
+                s += "x | u                           = untersuche den aktuellen Ort^";
+                s += "x | u | untersuche {Gegenstand} = untersuche einen Gegenstand^";
+                s += "n | norden                      = gehe nach Norden^";
+                s += "s | süden                       = gehe nach Süden^";
+                s += "w | westen                      = gehe nach Westen^";
+                s += "o | osten                       = gehe nach Osten^";
+                s += "öffne {etwas} mit {anderen}     = öffne etwas mit Hilfe von etwas anderen^";
+                s += "rede mit {person}               = spreche mit einer Person^";
+                s += "nimm {Gegenstand}               = einen Gegenstand aufnehmen^";
+                s += "gib {Gegenstand} an {Person}    = einen Gegenstand aufnehmen^";
+                s += "i | inventar                    = zeigt Gegenstände, welche man bei sich hat^";
+                s += "orte                            = zeigt alle schon besuchten Orte^";
+                s += "gehe zu {Ort}                   = gehe zu einem angrenzenden Ort^";
+                s += "^";
+                write(s);
+                return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+
+    with(hidden);
+}
+
+class Cacher:stdcreature {
+	setShort("-Person,+Cacher");
+	setLong("Es ist ein Cacher aus Böhlen. Er ist ein guter Bekannter von dir.^");
+	moveto(An_Bank);
+	int onAction(int action) {
+		switch(action) {
+			case(A_USEWITH);
+				if (Brecheisen.isfirst()||Brecheisen.issecond()) {
+					write("Nein, du würdest nie Gewalt gegen einen Freund verüben.^");
+					halt(1);
+					return(1);
+				}
+				else {
+					return(0);
+				}
+			case(A_TELL);
+			case(A_TELLNIL);
+				write("Als du ihn ansprichst, sagt er dir, dass er sein GPS Gerät irgendwo verloren hat. Es handelt sich um ein neues eTrex 30.^");
+				return(1);
+			case(A_GIVE);
+				if (Etrex.isfirst() || Etrex.issecond()) {
+					write("Der Cacher ist vor Freude total aus dem Häuschen, als du ihm sein verlorenes eTrex zurückgibst.
+						Als Dank gibt er dir eine Tüte mit Erdnüssen, welche er zufällig bei sich hatte. Er verabschiedet sich von dir und macht sich auf nach Norden um dort einen Multi zu absolvieren.^");
+					Cacher.moveto(TodsDomaene);
+					Etrex.moveto(TodsDomaene);
+					Erdnuesse.moveto(spieler);
+					Erdnuesse.with(~hidden);
+					return(1);
+				}
+				else {
+					write("Der Cacher hat kein Interesse daran.^");
+					return(1);
+				}
+				return(1);
+
+			default;
+				return(super.onAction(action));
+		}
+	}
+	with(hidden);
+}
+
+class Eichhoernchen:stdcreature {
+	setShort("aggressiv* Eichhörnchen,Eichhörnchen,Hörnchen,Erdhörnchen");
+	setLong("Ein gefährlich aussehendes Eichhörnchen.^");
+	int onAction(int action) {
+		switch(action) {
+			case(A_USEWITH);
+				if (Brecheisen.isfirst()||Brecheisen.issecond()) {
+					write("Mit so einem harmlosen Brecheisen kommst du nicht gegen das Eichhörnchen an. Geschickt weicht es deinem Angriff aus und beißt dir in die Hand.^
+						Blutüberströmt fliehst du in Richtung Zwenkau.^^");
+					write("*** Du hast verloren! ***^^");
+					quit;
+				}
+				else {
+					return(0);
+				}
+			case(A_TELL);
+			case(A_TELLNIL);
+				write("Das Eichhörnchen spricht nicht mit dir sondern gibt nur knurrende Geräusche von sich.^");
+				return(1);
+			case(A_GIVE);
+				if (Erdnuesse.isfirst() || Erdnuesse.issecond()) {
+					write("Das Eichhörnchen nahm die Erdnüsse und verschwand.
+						Der Baumstumpf ist endlich unbewacht!^");
+					Eichhoernchen.moveto(TodsDomaene);
+					Erdnuesse.moveto(TodsDomaene);
+					Stumpf.with(open);
+					KleinerFeigling.with(~hidden);
+					return(1);
+				}
+				else {
+					write("Das Eichhörnchen rümpft uninteressiert die Nase.^");
+					return(1);
+				}
+				return(1);
+
+			default;
+				return(super.onAction(action));
+		}
+	}
+	moveto(Kreuzung);
+	with(hidden);
+}
+
+class Jaeger:stdcreature {
+	setShort("+Jäger");
+	setLong("Ein schießwütiger Mann im grünen Anzug, welcher leider eine Schusswaffe führen darf.^");
+	moveto(Am_Hochsitz);
+	int onAction(int action) {
+		switch(action) {
+			case(A_USEWITH);
+				if (Brecheisen.isfirst()||Brecheisen.issecond()) {
+					write("Du gehst mit dem Brecheisen auf den Jäger los.
+						Schnell bring er seine Schusswaffe in Anschlag und verpasst dir eine Ladung Schrot. Dir wird schwarz vor Augen und wachst erst wieder im Krankenhaus auf.^^");
+					write("*** Du hast verloren! ***^^");
+					quit;
+				}
+				else {
+					return(0);
+				}
+			case(A_TELL);
+			case(A_TELLNIL);
+				if (KleinerFeigling.in(TodsDomaene)) {
+					write("Nach dem Genuss des kleinen Feiglings kann der Jäger nur noch lallen und ein ordentliches Gespräch ist nicht mehr möglich.^
+						Aber du hast dir vom letzten Gespräch gemerkt, dass er letzte Woche eine Person westlich vom Frankenteich im Wald gesehen hat.^");
+					return(1);
+				}
+				else {
+					write("Der Jäger reagiert etwas ungehalten, als du ihn ansprichst. Er sagt, dass du ihm das Wild verscheuchst.
+						Außerdem kostet sein Jagdschein viel Geld und gilt nur an wenigen Tagen im Jahr.^
+						Wenn es nach ihm gänge, dürftest du gar nicht hier sein, in \seinem\ Wald. Aber leider gestattet das Sächsische Waldgesetz jedem den Wald zum Zwecke der Erholung zu nutzen. Die Politiker müssten da endlich mal was unternehmen! Viele von ihnen hätten doch auch einen Jagdschein und müssten das verstehen.^");
+					return(1);
+				}
+			case(A_GIVE);
+				if (KleinerFeigling.isfirst() || KleinerFeigling.issecond()) {
+					write("Der Jäger ist sehr erfreut, als du ihm den kleinen Feigling anbietest.^
+						Mit gelöster Zunge erzählt er dir davon, dass er erst letzte Woche eine Person gesehen hat, welche irgendwas westlich vom Frankenteich im Wald versteckt hat.^");
+					KleinerFeigling.moveto(TodsDomaene);
+					return(1);
+				}
+				else {
+					write("Der Jäger lehnt dankend ab. Er könne aber gerne etwas Zielwasser vertragen.^");
+					return(1);
+				}
+				return(1);
+
+			default;
+				return(super.onAction(action));
+		}
+	}
+	with(hidden);
+}
+
+/*************************
+*  Alle Räume           *
+*************************/
+
+class Parkplatz:stdroom {
+	setShort("Parkplatz vor dem Zwenkauer Forst,Parkplatz");
+	void description() {
+		string desc = "Du stehst auf dem Parkplatz vor dem
+			Zwenkauer Forst.
+			Im Westen führt ein breiter Weg tiefer in den Wald. Im Osten geht es zurück nach Zwenkau.^";
+		if (Etrex.has(hidden)) {
+			desc += "^Auf dem Asphalt des Parkplatzes liegt ein eTrex 30.^";
+		}
+		setLong(desc);
+		super.description();
+	}
+	void init() {
+		addExit(D_WEST, Kreuzung, Parkplatz_Kreuzung);
+	}
+	void goto(int dir, object item) {
+		switch(dir) {
+			case(D_EAST);
+				if (Koordinaten.in(spieler)) {
+					write("Du gehst zurück nach Zwenkau um endlich deinen Geburtstag zu feiern. Die Koordinaten sind in deinem Oregon gespeichert!^
+						Ein stolzer Blick auf das Display zeigt dir, dass der Cache bei Nord 51° 13.485' Ost 012° 19.039' zu finden ist.^
+                        Es zeigte eine Ungenauigkeit von gut 20m an... tja, im Wald kann so eine Messung schon mal etwas ungenau werden.^
+						Nun spricht nichts mehr gegen eine reale Suche des Caches.^^");
+					write("*** Now go and get it! ***^^");
+					write("Und an PhunkyNipple natürlich alles Gute! ;-)^^");
+					write("Danke an René und Oliver für Beta-Test, Anregungen und Ideen.^^");
+					quit;
+				} else {
+					write("Nein, du gehst nicht ohne einen Hinweis auf dem Cache!^");
+				}
+				break;
+			case(D_NORTH);
+				write("Aua, das tat weh! Du bist mit dem Kopf gegen die verschlossene Tür des Gasthauses gelaufen.^");
+				break;
+			case(D_SOUTH);
+				write("Dort ist ein Sportplatz mit Basketballkörben. Leider ist der Platz umzäunt und von dieser Seite ist kein durchkommen möglich.^");
+				break;
+			default;
+				super.goto(dir, item);
+		}
+	}
+	with(linefeed);
+}
+
+class Kreuzung:stdroom {
+	setShort("An der Kreuzung,Kreuzung");
+	void description() {
+		string s = "An der Kreuzung steht ein auffälliger Baumstumpf.^
+			^Ein breiter Weg führt weiter nach Norden.^
+			Nach Westen hin gibt es einen schmalen Pfad.^
+			Der Parkplatz liegt im Osten.^";
+
+		if (Eichhoernchen.in(Kreuzung)) {
+			s += "^Auf dem Baumstumpf hat es sich ein aggressiv dreinblickendes Eichhörnchen bequem gemacht.";
+			s += "^";
+		}
+		setLong(s);
+		super.description();
+	}
+	void init() {
+		addExit(D_NORTH, BreiterWeg, Kreuzung_BreiterWeg);
+		addExit(D_WEST, SchmalerPfad, Kreuzung_SchmalerPfad);
+	}
+	void goto(int dir, object item) {
+		if (exits[dir]==NULL) {
+			write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+		} else {
+			super.goto(dir, item);
+		}
+	}
+	with(linefeed);
+}
+
+class BreiterWeg:stdroom {
+	setShort("Ein breiter Weg,breiter Weg");
+	void description() {
+		string s = "Ein breiter Weg der nach Norden führt.^
+			Im Süden geht es zur Kreuzung.^
+			Ansonsten siehst du nichts auffälliges hier.^";
+		setLong(s);
+		super.description();
+	}
+	void init() {
+		addExit(D_NORTH, An_Bank, BreiterWeg_Bank);
+	}
+	void goto(int dir, object item) {
+		if (exits[dir]==NULL) {
+			write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+		} else {
+			super.goto(dir, item);
+		}
+	}
+	with(linefeed);
+}
+
+class An_Bank:stdroom {
+	setShort("Bank am breiten Weg");
+	void description() {
+		string s = "Am Wegesrand befindet sich eine Bank.^
+			Im Süden geht es zum breiten Weg.^
+			Nach Westen führt ein kleiner Weg.^";
+		if (Cacher.in(An_Bank)) {
+			s += "^Neben der Bank steht eine Person, welche etwas zu suchen scheint.";
+			s += "^";
+		}
+		setLong(s);
+		super.description();
+	}
+	void init() {
+		addExit(D_WEST, KleinerWeg, KleinerWeg_Bank);
+	}
+	void goto(int dir, object item) {
+		if (dir==D_NORTH) {
+			write("Der breite Weg verläuft weiter nach Norden.^
+				Aber du gehst heute nicht dort lang, denn in dieser Richtung kann der neue Cache nicht liegen.^^");
+		} else {
+			if (exits[dir]==NULL) {
+				write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+			} else {
+				super.goto(dir, item);
+			}
+		}
+	}
+	with(linefeed);
+}
+
+class KleinerWeg:stdroom {
+	setShort("Ein kleiner Weg,kleiner Weg");
+	void description() {
+		string s = "Ein kleiner Weg der nach Westen führt.^
+			Im Osten geht es zur Bank.^
+			Ansonsten siehst du nichts besonderes hier.^";
+		setLong(s);
+		super.description();
+	}
+	void init() {
+		addExit(D_WEST, Am_Hochsitz, Hochsitz_KleinerWeg);
+	}
+	void goto(int dir, object item) {
+		if (exits[dir]==NULL) {
+			write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+		} else {
+			super.goto(dir, item);
+		}
+	}
+	with(linefeed);
+}
+
+class SchmalerPfad:stdroom {
+	setShort("Ein schmaler Pfad,Pfad");
+	void description() {
+		string s = "Ein schmaler Pfad der nach Westen führt.^
+			Im Osten geht es zur Kreuzung.^
+			Ansonsten siehst du nichts besonderes hier.^";
+		setLong(s);
+		super.description();
+	}
+	void init() {
+		addExit(D_WEST, Am_Bauwagen, SchmalerPfad_Bauwagen);
+	}
+	void goto(int dir, object item) {
+		if (exits[dir]==NULL) {
+			write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+		} else {
+			super.goto(dir, item);
+		}
+	}
+	with(linefeed);
+}
+
+class Am_Bauwagen:stdroom {
+	setShort("Am Bauwagen");
+	void description() {
+		string s = "Ein kleine Lichtung mit einem Bauwagen.^
+			Im Norden geht zum Frankenteich.^
+			Im Osten geht es zum schmalen Pfad.^";
+		if (Brecheisen.in(Am_Bauwagen)) {
+			s += "^Neben dem Bauwagen liegt ein Brecheisen auf der Erde.";
+			s += "^";
+		}
+		setLong(s);
+		super.description();
+	}
+	void init() {
+		addExit(D_NORTH, Am_FrankenTeich, Bauwagen_FrankenTeich);
+	}
+	void goto(int dir, object item) {
+		if (dir==D_WEST) {
+			write("Der schmale Pfad verläuft weiter nach Westen.^
+				Aber du gehst heute nicht dort lang, denn in dieser Richtung kann der neue Cache nicht liegen.^^");
+		} else {
+
+			if (exits[dir]==NULL) {
+				write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+			} else {
+				super.goto(dir, item);
+			}
+		}
+	}
+	with(linefeed);
+}
+
+class Am_FrankenTeich:stdroom {
+	setShort("Am Frankenteich");
+	void description() {
+		string s = "Ein kleiner Weg verläuft parallel zum Frankenteich im Osten.^
+			Der kleine Weg führt weiter nach Norden.^
+			Im Süden siehst du einen Bauwagen.^
+			Im Westen geht es durchs Unterholz noch tiefer in den Wald.^";
+		setLong(s);
+		super.description();
+	}
+	void init() {
+		addExit(D_NORTH, Am_Hochsitz, FrankenTeich_Hochsitz);
+		addExit(D_WEST, TieferWald, FrankenTeich_TieferWald);
+	}
+	void goto(int dir, object item) {
+		if (dir==D_EAST) {
+			write("Du läuft genau in den Teich hinein, auch das noch!^
+				Hättest du heute nur deine Wathose angehabt, aber die liegt natürlich wie immer zu Hause.^
+				Jetzt bist du völlig nass und brichst die Suche ab.^^");
+			write("*** Du hast verloren! ***^^");
+			quit;
+		} else {
+			if (dir==D_WEST && !KleinerFeigling.in(TodsDomaene)){
+				write("Du läufst nicht ohne guten Grund mitten ins tiefe Unterholz!^");
+			} else {
+				if (exits[dir]==NULL) {
+					write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+				} else {
+					super.goto(dir, item);
+				}
+			}
+		}
+	}
+	with(linefeed);
+}
+
+class TieferWald:stdroom {
+	setShort("Im tiefen Wald,Wald");
+	void description() {
+		string s = "Du bist mitten im Unterholz im tiefen Wald.^
+			Du siehst einen umgefallenen Baum.^
+			Im Osten geht es zum Frankenteich.^";
+		setLong(s);
+		super.description();
+	}
+	void goto(int dir, object item) {
+		if (dir==D_NORTH) {
+			write("Du läuft Richtung Norden ins dichte Unterholz.^
+				Leider hat der Jäger einen sehr nervösen Finger und verwechselt dich mit Freiwild.
+				Er verpasst dir eine Ladung Schrot und du musst mit Blaulicht in das Krankenhaus gefahren werden.^^");
+			write("*** Du hast verloren! ***^^");
+			quit;
+		} else {
+			if (exits[dir]==NULL) {
+				write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+			} else {
+				super.goto(dir, item);
+			}
+		}
+	}
+	with(linefeed);
+}
+
+class Am_Hochsitz:stdroom {
+	setShort("Am Hochsitz");
+	void description() {
+		string s = "Am Wegrand in Richtung Westen siehst du einen Hochsitz.^";
+		if (Jaeger.in(Am_Hochsitz)) {
+			s += "Auf dem Hochsitz befindet sich ein Jäger.";
+			s += "^";
+		}
+		s += "Nach Osten verläuft ein kleiner Weg.^
+			Im Süden geht es zum Frankenteich.^";
+		setLong(s);
+		super.description();
+	}
+	void goto(int dir, object item) {
+		if (dir==D_WEST) {
+			write("Du läuft Richtung Westen ins dichte Unterholz.^
+				Leider hat der Jäger einen sehr nervösen Finger und verwechselt dich mit Freiwild.
+				Er verpasst dir eine Ladung Schrot und du musst mit Blaulicht in das Krankenhaus gefahren werden.^^");
+			write("*** Du hast verloren! ***^^");
+			quit;
+		} else {
+			if (exits[dir]==NULL) {
+				write("Dort ist der Wald zu dicht. Es gibt noch nicht einmal eine Cacherautobahn in dieser Richtung.^");
+			} else {
+				super.goto(dir, item);
+			}
+		}
+	}
+	with(linefeed);
+}
+
+
+/*************************
+*  Alle Exit Verbinder  *
+*************************/
+
+class Parkplatz_Kreuzung: stdexit {
+	with(hidden);
+}
+
+class Kreuzung_BreiterWeg: stdexit {
+	with(hidden);
+}
+
+class Kreuzung_SchmalerPfad: stdexit {
+	with(hidden);
+}
+
+class SchmalerPfad_Bauwagen: stdexit {
+	with(hidden);
+}
+
+class Bauwagen_FrankenTeich: stdexit {
+	with(hidden);
+}
+
+class FrankenTeich_TieferWald: stdexit {
+	with(hidden);
+}
+
+class FrankenTeich_Hochsitz: stdexit {
+	with(hidden);
+}
+
+class Hochsitz_KleinerWeg: stdexit {
+	with(hidden);
+}
+
+class KleinerWeg_Bank: stdexit {
+	with(hidden);
+}
+
+class BreiterWeg_Bank: stdexit {
+	with(hidden);
+}
+
+
+/****************************
+*  bewegliche Gegenstände  *
+****************************/
+
+
+class Oregon:stditem {
+	setShort("heißgeliebt* Oregon,GPS");
+	setLong("Das Oregon ist ein erstklassiges GPS Gerät welches mich überallhin begleitet.^");
+	moveto(spieler);
+	with(takeable);
+	int onAction(int action) {
+		switch (action) {
+			case(A_TOUCH);
+				write("Ganz sanft streichelst du über dein Oregon.^");
+				return(1);
+			case(A_KISS);
+				write("Du magst es ja wirklich, aber es zu küssen wäre übertrieben.^");
+				return(1);
+			case(A_SWITCHON);
+				write("Aber es ist doch schon an?^");
+				return(1);
+			case(A_SWITCHOFF);
+				write("Nein, beim Cachen lasse ich es immer an.^");
+				return(1);
+			case(A_TELL);
+			case(A_TELLNIL);
+			case(A_ASK);
+				write("Männer reden nicht mit Gegenständen. Nur Frauen reden manchmal mit Pflanzen.^");
+				return(1);
+			case(A_EXAMINE);
+			case(A_EXAMINEALL);
+			case(A_LOOK);
+				write("Das ist mein Oregon. Wir beide haben schon viel miteinander durchgemacht.^");
+				return(1);
+			case(A_OPEN);
+			case(A_LOOKINTO);
+				write("Nein, wenn ich es öffnen würde, wäre es nicht mehr wasserdicht und außerdem wäre dann die Garantie futsch.^");
+				return(1);
+			case(A_DROPINTO);
+				write("Nein, es gibt einfach keinen besseren Platz für das Gerät als hier bei mir.^");
+				halt(1);
+				return(1);
+			case(A_DROPALL);
+				write("Das Oregon behalte ich besser bei mir.^");
+				halt(1);
+				return(1);
+			case(A_GIVE);
+			case(A_DROP);
+				write("Nein, das ist meins, meins und nochmal meins!^");
+				halt(1);
+				return(1);
+			case(A_DESTROY);
+				write("Niemals!^");
+				halt(1);
+				return(1);
+			case(A_TAKE);
+				write("Ich habe es doch schon bei mir?^");
+				return(1);
+			default;
+				return(0);
+		}
+
+		return 0;
+	}
+}
+
+class Etrex:stditem {
+	setShort("fremd* eTrex");
+	setLong("Das eTrex 30 liegt gut in der Hand und auch das Display ist klasse.^
+		Du fragst dich welcher Cacher das hier verloren haben könnte?^");
+	moveto(Parkplatz);
+	with(hidden, takeable);
+	int onAction(int action) {
+		int r = super.onAction(action);
+		if (action == A_TAKE && this.in(player)) {
+			this.with(~hidden);
+		}
+		return(r);
+	}
+}
+
+class Koordinaten:stditem {
+	setShort("&Koordinaten");
+	setLong("Die Koordinaten sind gespeichert in deinem Oregon.^
+		Du kannst sie beim nächsten Stammtisch prima gegen die Lösungen anderer Rätselcaches eintauschen.^");
+	moveto(TodsDomaene);
+	with(hidden, takeable);
+}
+
+class KleinerFeigling:stditem {
+	setShort("+klein* Feigling,+Schnaps,-Flasche,-Flasche klein* Feigling");
+	setLong("Eine Flasche kleiner Feigling.^");
+	moveto(Stumpf);
+	with(hidden, takeable);
+}
+
+class Erdnuesse:stditem {
+	setShort("-Tüte Erdnüsse,-Erdnüsse,-Nüsse,-Peanuts");
+	setLong("Eine Tüte mit Erdnüssen.^");
+	moveto(Cacher);
+	with(hidden, takeable);
+}
+
+class Brecheisen:stditem {
+	setShort("Brecheisen,Eisen");
+	setLong("Ein gutes und stabiles Brecheisen.^");
+	moveto(Am_Bauwagen);
+	with(hidden, takeable);
+	int onAction(int action) {
+		int r = super.onAction(action);
+		if (action == A_TAKE && this.in(player)) {
+			this.with(~hidden);
+		}
+		return(r);
+	}
+}
+
+class Geocache:stditem {
+	setShort("+Geocache,+Cache,+Schatz,+Stash");
+	setLong("Hurra! Das ist der Geocache!^");
+	moveto(UmgefallenerBaum);
+	int onAction(int action) {
+		switch(action) {
+			case(A_TAKE);
+				write("Voller Freude verewigst du dich im Logbuch und legst den Cache zurück in den hohlen Baum und verschließt die Öffnung wieder. Mit dem Oregon erfasst du noch schnell die Koordinaten. Das Brecheisen legst du neben den Cache, damit es der nächste Cacher etwas leichter hat. Jetzt aber schnell nach Hause!^^");
+				UmgefallenerBaum.with(~open);
+				this.with(hidden);
+				Brecheisen.moveto(TodsDomaene);
+				Koordinaten.moveto(spieler);
+				Koordinaten.with(~hidden);
+				halt(1);
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+	with(hidden);
+}
+
+/*****************************
+*  Interaktive Gegenstände  *
+*****************************/
+
+class Stumpf:stditem {
+	setShort("+Baumstumpf,+Stumpf");
+	setLong("Der Baumstumpf hat eine auffällige Form ist einen halben Meter hoch
+		und innen hohl.^");
+	moveto(Kreuzung);
+	int onAction(int action) {
+		if (Eichhoernchen.in(Kreuzung)) {
+			write("Bei dem Versuch sich den Baumstumpf zu nähern greift dich das Eichhörnchen an!^
+				Blutüberströmt fliehst du in Richtung Zwenkau.^^");
+			write("*** Du hast verloren! ***^^");
+			quit;
+		}else{
+			return super.onAction(action);
+		}
+	}
+	with(hidden, container, openable, closeable, ~open);
+}
+
+class UmgefallenerBaum:stditem {
+	setShort("+umgefallen* Baum,+Baum");
+	setLong("Ein umgefallener Baum, scheinbar innen hohl.
+		Aber irgendwas hat sich in der Öffnung verklemmt.^");
+	moveto(TieferWald);
+	int onAction(int action) {
+		switch(action) {
+			case(A_UNLOCK);
+			case(A_USEWITH);
+				if (Brecheisen.isfirst()||Brecheisen.issecond()) {
+					write("Mit dem Brecheisen gelingt es dir endlich die Öffnung des Baumes freizubekommen. Im Innern kannst du etwas sehen.^^");
+					this.with(open);
+					Geocache.with(~hidden);
+					halt(1);
+					return(1);
+				}
+				else {
+					write("Damit gelingt es dir leider nicht die Öffnung freizubekommen.^^");
+					return(0);
+				}
+			case(A_OPEN);
+				write("Mit den blossen Händen gelingt es dir leider nicht die Öffnung freizubekommen.^^");
+				halt(1);
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+	with(hidden, container, openable, closeable, ~open);
+}
+
+class TodsDomaene:stditem {
+	setShort("-Domäne,-Tod's Domäne");
+	setLong("Tods Domäne frei nach Terry Pratchett. Hier werden alle Personen und Gegenstände versteckt, welche gerade nicht im Spiel sichtbar sind.^");
+	moveto(NULL);
+	with(hidden, container, openable, closeable, ~open);
+}
+
+/*****************************
+*  Gegenstände als Kulisse  *
+*****************************/
+
+class Gasthaus:stditem {
+	setShort("gut* Gasthaus,-Wirtschaft,-Kneipe");
+	setLong("Das Gasthaus liegt nördlich des Parkplatzes. Dort gibt es sehr leckeres Essen. Leider ist heute Ruhetag.^");
+	moveto(Parkplatz);
+	int onAction(int action) {
+		switch(action) {
+			case(A_UNLOCK);
+			case(A_USEWITH);
+				if (Brecheisen.isfirst()||Brecheisen.issecond()) {
+					write("Du brichst die Tür zum Gasthaus auf.^
+						Eine Alarmanlage fängt schrill an zu lärmen.
+						Der Wirt verständigt umgehend die Polizei, welche dich wegen Sachbeschädigung und Einbruch mit auf das Revier nimmt.^^");
+					write("*** Du hast verloren! ***^^");
+					quit;
+				}
+				else {
+					return(0);
+				}
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class Bauwagen:stditem {
+	setShort("+klein* Bauwagen,+Bauwagen");
+	setLong("Ein kleiner Bauwagen welcher max. 25 km/h fahren darf.
+		So was sieht man öfters im Wald und niemand weiß warum und wofür sie hier stehen.^
+		Eigentlich sollten doch in einem Wald Hexenhäuser rumstehen, oder?.^");
+	moveto(Am_Bauwagen);
+	int onAction(int action) {
+		switch(action) {
+			case(A_UNLOCK);
+			case(A_USEWITH);
+				if (Brecheisen.isfirst()||Brecheisen.issecond()) {
+					write("Du brichst mit dem Brecheisen den Bauwagen auf.^
+						Völlig überrascht schaut ein Waldarbeiter von seinem Frühstück auf und sieht dich mit dem Brecheisen in der Tür stehen.
+						Er verständigt umgehend die Polizei mit seinem Handy, welche dich wegen Sachbeschädigung und Einbruch mit auf das Revier nimmt.^^");
+					write("*** Du hast verloren! ***^^");
+					quit;
+				}
+				else {
+					return(0);
+				}
+			default;
+				return(super.onAction(action));
+		}
+	}
+	with(hidden);
+}
+
+class FrankenTeich:stditem {
+	setShort("+Frankenteich,+Teich,+See,+Weiher");
+	setLong("Der Frankenteich liegt mitten im Zwenkauer Forst.
+		Das Wasser ist sicher sehr kalt.^");
+	moveto(Am_FrankenTeich);
+	with(hidden);
+}
+
+class Hochsitz:stditem {
+	setShort("+Hochsitz,+Jägersitz");
+	setLong("Ein Hochsitz. Hier legen sich Jäger auf die Lauer,
+		um \ihren\ Wald von gefährlichen Wild freizuhalten.^
+		Die Schussrichtung geht nach Westen.^");
+	moveto(Am_Hochsitz);
+	with(hidden);
+}
+
+class Bank:stditem {
+	setShort("-Bank");
+	setLong("Eine einladende Holzbank. Hier kann man müde vom vielen Cachen eine Rast einlegen.^");
+	moveto(An_Bank);
+	with(hidden);
+}
+

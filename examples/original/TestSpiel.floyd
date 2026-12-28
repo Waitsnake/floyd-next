@@ -1,0 +1,43 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+class Zimmer:stdroom {
+	setShort("Zimmer");
+	setLong("Der Raum ist karg und ungemütlich.");
+}
+
+class stuhl:stditem {
+	setShort("Bett");
+	setLong("Ein normales Bett.^");
+	with(supporter);
+	moveto(Zimmer);
+}
+
+class buch:stditem {
+	setShort("Buch");
+	setLong("Ein normales Buch.^");
+	with(takeable);
+	moveto(Zimmer);
+}
+
+class tim:stdcreature {
+	setShort("$Tim");
+	moveto(Zimmer);
+}
+
+class Spieler:stdcreature {
+	setShort("$Tom, dich");
+	moveto(Zimmer);
+}
+
+void main() {
+	setPlayer(Spieler);
+	write("Das ist ein kleiner Test. Nichts weiter.^^");
+	Zimmer.description();
+}

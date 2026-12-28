@@ -1,0 +1,225 @@
+/*----------------------------------------------------------
+  Das Gewand der Finsternis - Ein simples IF-Beispiel
+  Dies ist die Floyd-Version des englischen Inform-Originals
+  "Cloak of Darkness" von Roger Firth,
+  geschrieben 2003 von Oliver Berse 
+----------------------------------------------------------*/
+
+#include <stdconst.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdlist.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+// --- zum Aufhaengen des Mantels am Haken ---
+
+#define A_HANGUP 100
+
+verb("hänge #single an #single",A_HANGUP,0);
+verb("hänge #single an|am #single auf",A_HANGUP,0);
+verb("#single nehmen",A_TAKE,0);
+
+// --- befindet sich der Spieler in dunkler Bar? ---
+
+int before(int action) {
+  if (player.location()!=bar || bar.has(light) || action==D_NORTH) {
+    return(1);
+  }
+  else {
+    if (action<10) {
+      write("Es ist keine gute Idee, im Dunkeln
+        herumzutappen.^");
+      nachricht.n+=2;
+    }
+    else {
+      write("Im Dunkeln? Du könntest hier leicht
+        etwas durcheinander bringen.^");
+      nachricht.n+=1;
+    }
+    return(0);
+  }
+}
+
+// --- Raeume ---
+
+class foyer:stdroom {
+  void init() {
+    setShort("Foyer der Oper");
+    setLong("Du stehst in einer großen, prächtig ausgestatteten
+      Halle in rot und gold. Funkelnde Kronleuchter hängen von
+      return(1); break;      der Decke herab. Der Eingang liegt im Norden, weitere
+      Türen befinden sich im Süden und Westen.^");
+    addExit(D_WEST,garderobe,foyer2garderobe);
+    addExit(D_SOUTH,bar,foyer2bar);
+  }
+  void goto(int dir, object x) {
+    if (dir!=D_NORTH) {
+      super.goto(dir,x);
+    }
+    else {
+      write("Du bist doch gerade erst angekommen, und draußen
+        scheint das Wetter ohnehin nur noch schlechter zu
+        werden.^");
+    }
+  }
+}
+
+class garderobe:stdroom {
+  setShort("-Garderobe");
+  setLong("An den Wänden diese kleinen Raumes befanden sich
+    offenbar einmal Reihen von Kleiderhaken aus Messing, von
+    denen jetzt nur noch einer geblieben ist. Der Ausgang ist
+    eine Tür im Osten.^");
+}
+
+class bar:stdroom {
+  setShort("-Bar");
+  setLong("Die Bar ist nicht halb so prächtig, wie du annahmst,
+    nachdem du das Foyer im Norden gesehen hast. Sie ist völlig
+    leer, bis auf das Sägemehl am Boden, in dem du eine
+    hingekritzelte Nachricht erkennen kannst.^");
+  with(~light);
+}
+
+// --- Verbindungen ---
+
+
+class foyer2garderobe:stdexit {
+  with(hidden);
+}
+
+class foyer2bar:stdexit {
+    with(hidden);
+}
+
+// --- der Spieler ---
+
+class spieler:stdcreature {
+  int onAction(int action) {
+    if (before(action)) {
+      return(super.onAction(action));
+    }
+    else {
+      return(1);
+    }
+  }
+}
+
+// --- Objekte ---
+
+class mantel:stditem {
+  setShort("+Mantel,+Samtmantel");
+  setLong("Ein schöner Samtmantel, mit Satin durchzogen und von
+    Regentropfen leicht benetzt. Er ist so tief schwarz, daß es
+    fast scheint, als schlucke er das umgebende Licht.^");
+  with(takeable,wearable,worn);
+  moveto(spieler);
+  int amHaken,first=1;
+  int onAction(int action) {
+    if (before(action)) {
+      switch(action) {
+        case(A_HANGUP);
+          write("Du hängst den Mantel an den Haken.^");
+          with(~worn,hidden);
+          moveto(garderobe);
+          amHaken=1;
+          bar.with(light);
+          if (first) {
+            addScores(1);
+            first=0;
+          }
+          return(1); break;  
+        case(A_DROP);
+        case(A_DISROBE);
+          if (room()==garderobe) {
+            write("Warum willst du den Mantel auf den Boden
+              legen, wenn es hier doch einen Kleiderhaken
+              gibt?^");
+          }
+          else {
+            write("Dies ist nicht der beste Ort, um einen
+              schönen Mantel herumliegen zu lassen.^");
+          }
+          return(1); break;
+        case(A_TAKE);
+        case(A_WEAR);
+          if (amHaken) {
+            amHaken=0;
+            with(~hidden);
+            bar.with(~light);
+          }
+        default;
+          return(super.onAction(action));
+      }
+    }
+    else {
+      return(1);
+    }
+  }
+}
+
+class haken:stditem {
+  setShort("+Kleiderhaken,+Haken,+Messinghaken");
+  with(hidden);
+  moveto(garderobe);
+  int onAction(int action) {
+    string s;
+    switch(action) {
+      case(A_EXAMINE);
+        s="Es ist nur ein einfacher Kleiderhaken aus
+          Messing, ";
+        s+=(mantel.amHaken) ? "an dem ein Mantel hängt.^" :
+          "der an die Wand geschraubt ist.^";
+        setLong(s);
+      default;
+        return(super.onAction(action));
+    }
+  }
+}
+
+class nachricht:stditem {
+  setShort("-gekritzelt* Nachricht,Sägemehl");
+  with(hidden);
+  moveto(bar);
+  int n;
+  int onAction(int action) {
+    string s;
+    switch(action) {
+      case(A_EXAMINE);
+      case(A_READ);
+        if (n<2) {
+          addScores(1);
+          write("Die Nachricht lautet ...^
+            *** Du hast gewonnen ***^");
+        }
+        else {
+          write("Die Nachricht wurde zertrampelt. Du
+            kann gerade noch folgende Worte
+            entziffern:^*** Du hast verloren ***^");
+        }
+        quit;
+      default;
+        return(super.onAction(action));
+    }
+  }
+}
+
+class safe:stditem {
+	setShort("+Safe?");
+	moveto(foyer);
+}
+
+void main() {
+  setPlayer(spieler);
+  spieler.moveto(foyer);
+  write("Das Gewand der Finsternis^Ein einfaches Beispiel für
+    Interactive Fiction^Version "+serial()+" Geschrieben 2003
+    von Oliver Berse^^Du eiltst durch die verregnete Novembernacht
+    und bist froh, die strahlenden Lichter der Oper zu sehen. Es
+    ist überraschend, daß hier nicht mehr Menschen sind, aber was
+    erwartest du von so einem einfachen Beispiel ... ?^^");
+  foyer.description();
+}

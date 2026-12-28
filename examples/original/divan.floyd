@@ -1,0 +1,96 @@
+#define A_SITON 200
+#define A_SITIN 201
+#define A_LIEDOWN 202
+#define A_STANDUP 204
+
+//verb("lege|stelle #noun auf #single",A_DROPON,0);
+//verb("nimm|nehme #noun von|vom #single",A_TAKEFROM,0);
+
+verb("setze #noun auf #single", A_SITON, 0);
+verb("setze #noun in #single", A_SITIN, 0);
+
+//verb("lege #noun in|auf #reachable", A_LIEDOWN, 0);
+verb("stehe auf", A_STANDUP, 0);
+
+class abstract Divan:stditem {
+	with(supporter, light, open);
+	object oc;
+	
+	int onAction(int action) {
+		object x;
+		string s1, s2;
+		switch(action) {
+			case(A_SITON);
+			case(A_SITIN);
+			case(A_DROPON);
+				// setze|lege pc|npc auf divan
+				switch(action) {
+					case(A_SITON);
+						s1 = "auf";
+						break;
+					case(A_SITIN);
+						s1 = "in";
+				}
+				if (this.issecond()) {
+					fetch(x,x.isfirst(),0) {
+						if (x.in(this)) {
+							write("<Der x> sitzt doch schon "+s1+" <dem this>.^");
+							return(1);
+						}
+						if ((x.has(takeable) || x==actor) && (x!=this) && (!this.in(x))) {
+							if (x.in(actor) || x==actor) {
+								s2 = (action==A_SITON || action==A_SITIN) ?
+									 "<Der actor> setzt <den x> "+s1+" <den this>.^" :
+									 "<Der actor> <legst legt> <den x> "+s1+" <den this>.^";
+								write(s2);
+								if (x.has(worn)) {
+									x.with(~worn);
+								}
+								x.moveto(this);
+							}
+							else {
+								write("<Der actor> <mußt muß> <den x> dafür erst aufnehmen.^");
+							}
+						}
+						else {
+							s2 = (action==A_SITON || action==A_SITIN) ?
+								 "<Der actor> <kannst kann> <den x> nicht "+s1+" <den this> setzen.^" :
+								 "<Der actor> <kannst kann> <den x> nicht "+s1+" <den this> legen.^";
+							write(s2);
+							if (this==x) {
+								halt(1);
+							}
+						}
+					}
+					if (count==0) {
+						s2 = (action==A_SITON || action==A_SITIN) ?
+							 "Ich kann hier nichts "+s1+" <den this> setzen.^" :
+							 "Ich kann hier nichts "+s1+" <den this> legen.^";
+						write(s2);
+					}
+					return(1);
+				}
+				action=A_DROPON;
+				break;
+			default;
+				return(super.onAction(action));
+		}
+	}
+	
+	/*
+	int indexOf(string s) {
+		int result = -1, i=0;
+		string word;
+		firstWord(); 
+		do {
+			word = getWord();
+			if (strstr(word, s)>=0) {
+				result = i;
+			} 
+			i++; 
+		} while (word!="");
+		return(result); 
+	}
+	*/
+	
+}

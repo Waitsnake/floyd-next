@@ -1,0 +1,91 @@
+#include <stdconst.floyd> 
+#include <stdlist.floyd> 
+#include <stdobject.floyd> 
+#include <stdcreature.floyd> 
+#include <stdroom.floyd> 
+#include <stditem.floyd> 
+#include <stdexit.floyd> 
+#include <stderror.floyd> 
+
+
+
+
+verb("nimm|nehme #single",100,0);
+verb("lege #noun ab",101,0);
+ 
+verb("nimm|nehme #multi",102,0);
+verb("xyzzy #function=test",103,0);
+verb("nimm #inside aus #noun",104,0);
+verb("tippe #number in #number",105,0);
+verb("sage #quote",106,0);
+verb("sage #topic zu mir",107,0);
+verb("öffne #noun",106,0);
+
+
+int test(object x) {
+	return(1);
+}
+
+// optional
+string before(string input) {
+	
+	return(input);
+
+}
+
+
+class raumA{
+	setShort("Raum A");
+}
+
+
+class raumB{
+	setShort("Raum B");
+}
+
+class kiste {
+  setShort("-Kiste");
+  with(container);
+  moveto(raumA);
+
+  int onAction(int action) {
+	
+  	return(1);
+
+  }
+
+}
+
+class axt {
+  setShort("-Axt");
+  with(takeable);
+  moveto(kiste);
+  int onAction(int action) {
+  	return(1);
+
+  }
+  
+}
+
+class npc {
+	setShort("+Troll");
+	int onOrder(int action) {
+		return(1);
+	}
+	int onAction(int action) {
+	
+  		return(1);
+
+  	}
+}
+
+class hero {
+	int onAction(int action) { 
+		return(1);
+	}
+}
+
+void main() {
+	hero.moveto(raumA);
+	setPlayer(hero);
+}

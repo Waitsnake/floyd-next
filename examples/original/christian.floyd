@@ -1,0 +1,38 @@
+#include <stdconst.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdlist.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+
+class Zimmer:stdroom {
+	setShort("Zimmer");
+	setLong("Der Raum ist karg und ungemütlich.");
+	with(light);
+	}
+
+class Tisch:stditem {
+	setShort("+Tisch");
+	setLong("Der Tisch ist ein alter Holztisch mit tiefen Kratzern und dunklen Flecken.^");
+	with(supporter);
+	moveto(Zimmer);
+	}
+
+class Zettel:stditem {
+	setShort("+Zettel");
+	setLong("Auf dem Zettel steht: DU HAST GEWONNEN!^");
+	moveto(Tisch);
+	}
+
+class Spieler:stdcreature {
+	moveto(Zimmer);
+	}
+
+void main() {
+	setPlayer(Spieler);
+	write("Das ist ein kleiner Test. Nichts weiter.");
+	Zimmer.description();
+	}

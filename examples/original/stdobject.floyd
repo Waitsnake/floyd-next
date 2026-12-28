@@ -1,0 +1,260 @@
+/*---------------------------------------------------------------------*/
+/* stdobject:                                                          */
+/* Basisklasse fuer die anderen Standardklassen                        */
+/*---------------------------------------------------------------------*/
+/* Version 3.0.3 vom 27.02.2011 */
+/* 
+	Bugfix 27.02.2011: 
+	A_LOCK/UNLOCK: leeres fetch mit count statt NULL pruefen 
+*/
+
+class abstract stdobject {
+	object key;
+
+	/*--------------------------------------------------------------------------*/
+	/* Laesst den Akteur das Objekt in die in topic angegebene Richtung bewegen */
+	/*--------------------------------------------------------------------------*/
+	void bewege_nach() {
+		string sd[16]=("n","norden","no","nordosten","o","osten","so","suedosten",
+			"s","sueden","sw","suedwesten","w","westen","nw","nordwesten");
+		int i,j,nd[16]=(0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7);
+		object where;
+		where=location();
+		if (where.has(scenery)) {
+			if (actor.location()!=this) {
+				for (i=0;i<16;i++) {
+					if (topic==sd[i]) {
+						if (has(takeable)) {
+							where.goto(nd[i],player);
+							moveto(actor.location());
+							if (location()!=where) {
+								write("<Der actor> <hast hat> <den this> jetzt verschoben.^");
+							}
+						}
+						else {
+							write("<Der this> läßt sich nicht verschieben.^");
+						}
+						j=1;
+					}
+				}
+				if (j==0) {
+					write("Gebe bitte die genaue Richtung (Westen, Südwesten usw.) an, in die ich <den this> schieben soll.^");
+				}
+			}
+			else {
+				write("<Der actor> <solltest sollte> dafür erst aussteigen.^");
+			}
+		}
+		else {
+			write("<Der this> läßt sich in <dem where> nicht herumschieben.^");
+		}
+	}
+
+	int onAction(int action) {
+		object x;
+		string s;
+		switch(action) {
+
+			//--------------------------------
+			// oeffne Objekt
+			//--------------------------------
+		case(A_OPEN);
+			x=this;
+			if (has(openable)) {
+				if (!has(locked)) {
+					if (!has(open)) {
+						with(open);
+						write("<Der actor> <öffnest öffnet> <den x>.^");
+						if (!actor.in(x) && x.has(container) && x.objectsInside()>0) {
+							s="In <dem x> ";
+							s+=(x.objectsInside()>1) ? "befinden" : "befindet";
+							write(s+" sich ");
+							longList(this,C_NOM);
+						}
+					}
+					else {
+						write("<Der x ist sind> bereits offen.^");
+					}
+				}
+				else {
+					write("<Der x ist sind> verschlossen.^");
+				}
+			}
+			else {
+				write("<Der x kann können> nicht geöffnet werden.^");
+			}
+			return(1);
+
+		//--------------------------------
+		// schliesse Objekt
+		//--------------------------------
+		case(A_CLOSE);
+			if (has(closeable)) {
+				if (has(open)) {
+					with(~open);
+					s=(actor==player) ? "Du" : "<Der actor>";
+					write(s+" schließt <den this>.^");
+				}
+				else {
+					write("<Der this ist sind> bereits geschlossen.^");
+				}
+			}
+			else {
+				write("<Der this kann können> nicht geschlossen werden.^");
+			}
+			return(1);
+			break;
+	
+			//----------------------------------
+			// verschliesse Objekt (mit Objekt)
+			//----------------------------------
+		case(A_LOCK);
+			fetch(x,x.issecond(),0) {}
+			if (has(lockable) && key!=NULL) {
+				if (key==x || key.in(actor)) {
+					if (!has(locked)) {
+						if (count == 0) {
+							write("(mit <dem key>)^");
+						}
+						if (has(open)) {
+							with(~open);
+						}
+						with(locked);
+						write("<Der actor> verschließt <den this>.^");
+					}
+					else {
+						write("<Der this ist sind> bereits verschlossen.^");
+					}
+				}
+				else {
+					write("Dafür wird ein weiteres Objekt benötigt.^");
+				}
+			}
+			else {
+				write("<Der this kann können> nicht verschlossen werden.^");
+			}
+			halt(2);
+			return(1);
+	
+			//-----------------------------------
+			// schliesse Objekt (mit Objekt) auf
+			//-----------------------------------
+		case(A_UNLOCK);
+			fetch(x,x.issecond(),0) {}
+			if (has(lockable) && key!=NULL) {
+				if (key==x || key.in(actor)) {
+					if (has(locked)) {
+						if (count == 0) {
+							write("(mit <dem key>)^");
+						}
+						with(~locked);
+						write("<Der actor> schließt <den this> auf.^");
+					}
+					else {
+						write("<Der this ist sind> nicht verschlossen.^");
+					}
+				}
+				else {
+					write("Dafür wird ein weiteres Objekt benötigt.^");
+				}
+			}
+			else {
+				write("<Der this kann können> nicht aufgeschlossen werden.^");
+			}
+			halt(2);
+			return(1);
+	
+			//---------------------------------
+			// Objekt verschieben
+			//---------------------------------
+		case(A_MOVETO);
+			bewege_nach();
+			return(1);
+	
+			//---------------------------------
+			// Objekt zerstoeren & toeten
+			//---------------------------------
+		case(A_DESTROY);
+			write("Gewalt ist hier sinnlos!^");
+			halt(1);
+			return(1);
+			break;
+	
+		case(A_KILL);
+			s=(has(living)) ? "Gewalt ist hier sinnlos!^" : "Das macht nur mit Lebewesen Sinn.^";
+			write(s);
+			return(1);
+	
+			//---------------------------------
+			// woertliche Rede
+			//---------------------------------
+		case(A_ASK);
+		case(A_TELL);
+			if (has(living)) {
+				s=(this != player) ? "<Der this ist sind> nicht sehr gesprächig.^":
+					"Du führst Selbstgespräche?^";
+			}
+			else {
+				s="Das macht nur mit Lebewesen Sinn.^";
+			}
+			write(s);
+			return(1);
+	
+			//---------------------------------
+			// kuesse Objekt
+			//---------------------------------
+		case(A_KISS);
+			s=(has(living)) ? "Schmatz!^" : "Das macht nur mit Lebewesen Sinn.^";
+			write(s);
+			return(1);
+	
+			//---------------------------------
+			// beruehre Objekt
+			//---------------------------------
+		case(A_TOUCH);
+			s=(has(living)) ? "<Der this> scheint davon nicht sehr angetan.^":
+				"Nichts passiert.^";
+			write(s);
+			return(1);
+			
+			//----------------------------
+			// schaue unter/hinter Objekt 
+			//----------------------------
+		case(A_LOOKUNDER);
+		case(A_LOOKBEHIND);
+			int r = (action==A_LOOKUNDER && has(underground)) ||
+				(action==A_LOOKBEHIND && has(back)); 
+			if (r==1) { 
+				write("Hier gibt es nichts Besonderes zu sehen.^");
+			}
+			return(r);
+	
+			//---------------------------------
+			// benutze Objekt mit Objekt
+			//---------------------------------
+		case(A_USEWITH);
+			write("Formuliere bitte genauer, was damit zu tun ist.^");
+			halt(1);
+			return(1);
+			
+		default;
+			return(0);
+		}
+	}
+
+	/*---------------------------------------*/
+	/* Anweisungen/Anrede an NPC oder Objekt */
+	/*---------------------------------------*/
+	int onOrder(int action) {
+		write("<Der this bleibt bleiben> völlig unbeeindruckt.^");
+		halt(1);
+		return(1);
+	}
+	
+	/*---------------------------------------------------------------------------*/
+	/* Dummy-Scope, wird aufgerufen, wenn Nicht-NPCs Objekte manipulieren sollen */
+	/*---------------------------------------------------------------------------*/
+	int scope(object x) {
+		return(1);
+	}
+}

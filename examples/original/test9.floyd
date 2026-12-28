@@ -1,0 +1,45 @@
+class base {
+
+  int x=1;
+  int y=1;
+  object obj = this;
+  object obj1;
+  
+  void foo(){
+    write("^base:foo() x= "+x);
+    write("^base:foo() obj.x ="+obj.x);
+  }
+  
+  void goo(){
+    write("^base: goo() y= "+y);
+  }
+}
+
+class child : base {
+
+  int y;
+
+  void foo(){
+  x=3;
+  write("^child:foo() x= "+x);
+  }
+
+  void set(){
+    y=2;
+  }  
+}
+
+void globfoo(){
+  write("^globfoo() ");
+}
+
+void main(){
+
+child.foo();
+base.foo();
+globfoo();
+
+child.set();
+child.goo();
+base.goo();
+}

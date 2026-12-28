@@ -1,0 +1,16 @@
+class test {
+}
+
+void main() {
+	test.with(blau, rot);
+	write("blau"+test.has(blau));
+
+	test.toggle(blau);
+	write("^blau "+test.has(blau));
+
+	test.with(~rot);
+	write("^rot "+test.has(rot));
+	
+	test.with(rot);
+	write("^rot "+test.has(rot));
+}

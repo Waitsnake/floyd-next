@@ -1,0 +1,216 @@
+/*---------------------------------------------*/
+/* stdconst: deklariert Konstanten und Verben  */
+/*---------------------------------------------*/
+/* Version 3.0.3 vom 16.10.2010 */
+
+// Himmelsrichtungen fuer Bewegung
+// Auch Aktionen fuer Raumwechsel
+#define D_NORTH     0
+#define D_NORTHEAST 1
+#define D_EAST      2
+#define D_SOUTHEAST 3
+#define D_SOUTH     4
+#define D_SOUTHWEST 5
+#define D_WEST      6
+#define D_NORTHWEST 7
+#define D_UP        8
+#define D_DOWN      9
+
+// Grammatische Faelle fuer getShort
+#define C_NOM 0
+#define C_ACC 1
+#define C_GEN 2
+#define C_DAT 3
+
+// Geschlecht von Klassennamen
+#define G_MASC    0
+#define G_FEM     1
+#define G_NEUTRA  2
+#define G_NAME    3
+#define G_PLURAL  4
+
+// Von Verben ausgeloeste Aktionen 
+#define A_GOTO			10
+#define A_TAKE      		11
+#define A_TAKEALL   		12
+#define A_TAKEOUT   		13
+#define A_DROP      		14
+#define A_DROPALL   		15
+#define A_DROPINTO  		16
+#define A_LOOK      		17
+#define A_LOOKINTO  		18
+#define A_LOOKON    		19
+#define A_LOOKUNDER 		20
+#define A_LOOKBEHIND		21
+#define A_INVENTORY 		22
+#define A_GIVE	      	23
+#define A_GIVEME		    	24
+#define A_OPEN      		25
+#define A_CLOSE   	  	26
+#define A_LOCK      		27
+#define A_UNLOCK    		28
+#define A_EXAMINE   		29
+#define A_EXAMINEALL  	30
+#define A_WAIT      		31
+#define A_SWITCHON  		32
+#define A_SWITCHOFF 		33
+#define A_TELL      		34
+#define A_ASK       		35
+#define A_VERBOSE   		36
+#define A_VERSION   		37
+#define A_LOCATION  		38
+#define A_USEWITH   		39
+#define A_ANSWER    		40
+#define A_WEAR      		41
+#define A_DISROBE   		42
+#define A_ENTER     		43
+#define A_GOINTO     	44
+#define A_EXIT      		45
+#define A_KILL      		46
+#define A_KISS      		47
+#define A_SHOW      		48
+#define A_DROPALLINTO 	49 
+#define A_TAKEALLOUT  	50 
+#define A_DESTROY   		51
+#define A_READ      		52
+#define A_OBJECTS   		53
+#define A_TOUCH     		54
+#define A_MOVETO    		55
+#define A_TAKEEXCEPT  	56
+#define A_DROPEXCEPT  	57
+#define A_DROPON      	58
+#define A_TAKEFROM    	59
+#define A_TAKEALLFROM	60
+#define A_ASKNIL			61
+#define A_TELLNIL		62
+#define A_EAT			63
+#define A_DRINK			64
+#define A_SCAN			65
+#define A_PULL			66
+#define A_SITON			67
+#define A_DROPACTON		68
+#define A_SETACTON		69
+#define A_STANDUP		70
+#define A_SITDOWN		71
+#define A_LIEDOWN		72
+
+// Knappe oder ausfuehrliche (1) Raumbeschreibungen
+int isverbose;
+
+verb("schaue in|ins #noun",A_LOOKINTO,0);
+verb("schaue auf #noun",A_LOOKON,0);
+verb("schaue unter #noun",A_LOOKUNDER,0);
+verb("schaue hinter #noun",A_LOOKBEHIND,0);
+verb("i|inventar",A_INVENTORY,1);
+verb("nimm|nehme #noun",A_TAKE,0);
+verb("nimm|nehme #number #noun",A_TAKE,0);
+verb("nimm|nehme alles",A_TAKEALL,0);
+verb("nimm|nehme alles außer #noun",A_TAKEEXCEPT,0);
+
+// Aus einem Behaelter nehmen
+verb("nimm|nehme #noun aus #single",A_TAKEOUT,0);
+
+// In einen Behaelter legen 
+verb("lege #held weg|ab|hin",A_DROP,0);
+verb("lege #number #held weg|ab|hin",A_DROP,0);
+verb("lasse #held los|fallen",A_DROP,0);
+verb("lege alles weg|ab",A_DROPALL,0);
+verb("lege alles weg|ab außer #noun",A_DROPEXCEPT,0);
+verb("lege #held in|ins #single",A_DROPINTO,0);
+verb("lege alles in|ins #single",A_DROPALLINTO,0);
+
+// Auf eine Ablage legen oder setzen
+verb("lege #noun auf|aufs #single",A_DROPON,0);
+verb("setze #noun auf|aufs #single",A_SITON,0);
+verb("liege auf #single",A_DROPACTON,0);
+verb("sitze auf #single",A_SETACTON,0);
+verb("stehe auf",A_STANDUP,0);
+verb("setze #noun",A_SITDOWN,0);
+verb("sitz",A_SITDOWN,0);
+verb("lege #noun",A_LIEDOWN,0);
+verb("liege",A_LIEDOWN,0);
+
+verb("nimm|nehme #noun von|vom #single",A_TAKEFROM,0);
+verb("nimm|nehme #noun von|vom #single runter|herunter",A_TAKEFROM,0);
+verb("nimm|nehme alles von|vom #single runter|herunter",A_TAKEALLFROM,0);
+verb("nimm|nehme alles von|vom #single",A_TAKEALLFROM,0);
+verb("nimm|nehme alles aus #single",A_TAKEALLOUT,0);
+verb("gib|gebe #noun #noun",A_GIVE,0);
+verb("gib|gebe mir #noun",A_GIVEME,0);
+verb("öffne #noun",A_OPEN,0);
+verb("mache #noun auf",A_OPEN,0);
+verb("öffne #noun mit #held",A_UNLOCK,0);
+verb("schließe #noun",A_CLOSE,0);
+verb("mache #noun zu",A_CLOSE,0);
+verb("schließe|verschließe #noun mit #held",A_LOCK,0);
+verb("schließe #noun mit #held ab",A_LOCK,0);
+verb("schließe #noun ab|zu",A_LOCK,0);
+verb("verschließe #noun",A_LOCK,0);
+verb("schließe #noun mit #held auf",A_UNLOCK,0);
+verb("schließe #noun auf",A_UNLOCK,0);
+verb("schaue|u|x|l",A_LOOK,1);
+verb("untersuche|u|x #noun",A_EXAMINE,0);
+verb("untersuche|u|x alles",A_EXAMINEALL,0);
+verb("schaue|siehe #noun an",A_EXAMINE,0);
+verb("betrachte #noun",A_EXAMINE,0);
+verb("durchsuche #noun",A_SCAN,0);
+verb("schalte|mache #noun ein|an",A_SWITCHON,0);
+verb("schalte|mache #noun aus|ab",A_SWITCHOFF,0);
+verb("schiebe|bewege|ziehe #reachable nach #topic",A_MOVETO,0);
+verb("ziehe an|am #noun",A_PULL,0);
+verb("ziehe #single",A_PULL,0);
+verb("#quote",A_TELL,0);
+verb("sage #quote zu #noun",A_TELL,0);
+verb("spreche|sprich|rede mit #noun über #quote",A_TELL,0);
+verb("spreche|sprich|rede mit #noun",A_TELLNIL,0);
+verb("frage #noun nach #quote",A_ASK,0);
+verb("frage #noun",A_ASKNIL,0);
+verb("lies|lese #noun",A_READ,0);
+verb("rein",A_ENTER,0);
+verb("raus",A_EXIT,0);
+verb("steige ein",A_ENTER,0);
+verb("steige aus",A_EXIT,0);
+verb("betrete #reachable",A_GOINTO,0);
+verb("steige|gehe in|ins #reachable",A_GOINTO,0);
+verb("z|warte",A_WAIT,0);
+verb("ausführlich",A_VERBOSE,1);
+verb("orte",A_LOCATION,1);
+verb("benutze #noun mit #noun",A_USEWITH,0);
+verb("ziehe #noun aus",A_DISROBE,0);
+verb("ziehe #noun an",A_WEAR,0);
+verb("trage #noun",A_WEAR,0);
+verb("töte #noun",A_KILL,0);
+verb("küsse #noun",A_KISS,0);
+verb("zeige #noun #noun",A_SHOW,0);
+verb("berühre #single",A_TOUCH,0);
+verb("fasse #single an",A_TOUCH,0);
+verb("zerstöre #noun",A_DESTROY,0);
+verb("mache|schlage #single kaputt|ein",A_DESTROY,0);
+verb("iß|esse|verspeise #held",A_EAT,0);
+verb("trinke #held",A_DRINK,0);
+verb("version",A_VERSION,1);
+verb("objekte",A_OBJECTS,1);
+verb("gehe zu|zur|zum|in|ins #oos",A_GOTO,0);
+
+// Raumwechsel 
+verb("w|westen",D_WEST,0);
+verb("gehe nach w|westen",D_WEST,0);
+verb("o|osten",D_EAST,0);
+verb("gehe nach o|osten",D_EAST,0);
+verb("n|norden",D_NORTH,0);
+verb("gehe nach n",D_NORTH,0);
+verb("gehe nach n|norden",D_NORTH,0);
+verb("no|nordosten",D_NORTHEAST,0);
+verb("gehe nach no|nordosten",D_NORTHEAST,0);
+verb("nw|nordwesten",D_NORTHWEST,0);
+verb("gehe nach nw|nordwesten",D_NORTHWEST,0);
+verb("sw|südwesten",D_SOUTHWEST,0);
+verb("gehe nach sw|südwesten",D_SOUTHWEST,0);
+verb("so|südosten",D_SOUTHEAST,0);
+verb("gehe nach so|südosten",D_SOUTHEAST,0);
+verb("s|süden",D_SOUTH,0);
+verb("gehe nach s|süden",D_SOUTH,0);
+verb("h|hoch|rauf",D_UP,0);
+verb("r|runter",D_DOWN,0);
+verb("steige|gehe hoch|rauf",D_UP,0);
+verb("steige|gehe runter",D_DOWN,0);

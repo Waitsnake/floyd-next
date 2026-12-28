@@ -1,0 +1,74 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+#define A_REIN	100
+#define A_RAUS	101
+verb("steige in #single", A_REIN, 0); 
+verb("steige aus #single", A_RAUS, 0); 
+
+class boot:stditem {
+	setShort("Boot"); 
+	with(moveable, enterable, container); 
+	
+	void goto(int dir, object who) {
+ 		object r; 
+		int ok=1; 
+		r=room(); 
+		if (r.exits[dir]!=NULL) {
+			r=r.exits[dir]; 
+     			r=(r.from==location()) ? r.to : r.from; 
+     			if (!r.has(wasser)) {
+       				write("Hier schwimmt's sich schlecht.^"); 
+       				ok=0; 
+     			}
+   		}
+   		if (ok) {
+     			r=location(); 
+     			r.goto(dir,this); 
+   		}
+ 	}
+ 	
+ 	int onAction(int action) {
+		switch(action) {
+		case(A_REIN); 
+			return(spieler.onAction(A_ENTER)); 
+		case(A_RAUS); 
+			return(spieler.onAction(A_EXIT)); 
+     	default; 
+       		return(super.onAction(action)); 
+   		}
+   	}
+}
+
+class RaumA:stdroom {
+	setShort("A");
+	with(wasser);
+}
+
+class RaumB:stdroom {
+	void init() {
+		setShort("B");
+		with(wasser);
+		addExit(D_NORTH, RaumA, a2b);
+	}
+}
+
+class a2b:stdexit {
+  with(hidden);
+}
+
+class spieler:stdcreature {
+	setShort("dich");
+}
+
+void main() {
+  setPlayer(spieler);
+  spieler.moveto(RaumA);
+  boot.moveto(RaumA);
+}

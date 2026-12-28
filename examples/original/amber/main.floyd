@@ -1,0 +1,70 @@
+#include <../stdconst.floyd>
+#include <../stdlist.floyd>
+#include <../stdobject.floyd>
+#include <../stdcreature.floyd>
+#include <../stdroom.floyd>
+#include <../stditem.floyd>
+#include <../stdexit.floyd>
+#include <../stderror.floyd>
+
+class kabine:stdroom {
+  setShort("-Kabine"); 
+  setLong("Deine Kabine ist mit allen Annehmlichkeiten ausgestattet, 
+		die ein	kaiserlicher Palastkreuzer zu bieten hat. Besonders auffällig 
+		ist die kleine Metallkugel auf dem Bett, die du sofort als 
+		Positronenbombe erkennst.^"); 
+}
+
+class bombe:stditem {
+	setShort("-Metallkugel,-Bombe"); 
+	with(hidden,takeable,switchable); 
+	moveto(kabine);
+ 
+ 	int onAction(int action) {
+ 		int result;
+   	
+   		switch(action) {
+     		case(A_SWITCHON); 
+	       		result = super.onAction(action); 
+	       		if (has(on)) {
+     		    		startTimer(3); 
+       			} 
+       			return result;
+ 
+     		case(A_SWITCHOFF); 
+	       		result = super.onAction(action); 
+	       		if (!has(on)) {
+	         		stopTimer(); 
+	       		}
+	       		return result; 
+
+     		case(A_EXAMINE); 
+	       		if (has(on)) {
+	         		write("Ein kleiner Schalter in der Kugel blinkt
+	             		in einem roten Licht.^"); 
+	       		}
+	       		else {
+	         		write("In der Kugel befindet sich ein kleiner
+	             		Schalter.^"); 
+	      		}
+	      		return 1; 
+       
+    			default; 
+      			return(super.onAction(action)); 
+ 		}
+ 	}
+
+ 	void timeout() {
+   		write("Die Positronenbombe explodiert ...^"); 
+   		quit; 
+	}
+}
+
+class spieler:stdcreature {
+	moveto(kabine);
+}
+
+void main() {
+	setPlayer(spieler);
+	kabine.description();
+}

@@ -1,0 +1,394 @@
+/*-----------------------------------------------------------------------*/
+/* stdcreature:                                                          */
+/* Basisklasse fuer Spieler und NPCs                            			*/
+/*-----------------------------------------------------------------------*/
+/* Version 3.0.3 vom 16.10.2010 */
+
+class abstract stdcreature:stdobject {
+	object from;
+	with(living);
+
+	/*-----------------------------------------------------------*/
+	/* Stellt fest, ob sich x in Reichweite des Akteurs befindet */
+	/*-----------------------------------------------------------*/
+	int scope(object x) {
+		object k1,k2,where;
+		int ok;
+		if (!x.has(scenery)) {
+			where=room();
+			// Akteur und x in einem Raum?
+			if (x.room()==where) {
+				k1=x.location();
+				k2=location();
+				// Akteur und x in gleicher location ODER Akteur in x ODER x beim Akteur?
+				if ((k1==k2) || (k2==x) || (k1==this)) {
+					ok=1;
+				}
+				else {
+					//falls Akteur und x in Containern; durch transparente Dinge nicht erreichbar.
+					ok=(k1.has(open) || !k1.has(container)) && (k2.has(open) || !k2.has(container));
+				}
+			}
+			// wenn x erreichbar ist, dann noch auf Licht pruefen
+			// Dinge im Inventar und Behaelter sind auch im Dunkeln erreichbar
+			if ((ok) && (!x.has(light))) {
+				ok=(where.isLight() || x.in(actor) || actor.in(x) || k1.location()==actor);
+			}
+		}
+		else {
+			// x ist ein Raum
+			if (actor.room()==x) {
+				where=actor.location();
+				ok=x==where || where.has(light) || where.has(open) || where.has(transparent);
+			}
+			else {
+				ok=0; //x.has(visited);
+			}
+		}
+		return(ok);
+	}
+
+	/*--------------------*/
+	/* Ereignisbehandlung */
+	/*--------------------*/
+	int onAction(int action) {
+		object x, where;
+		string s;
+		int n;
+		switch(action) {
+			
+			case(A_GOTO);
+				int nextRoomDir=-1;
+				// x ist in Eingabe erwaehntes Ziel
+				fetch (x, x.isfirst(), 1) {
+					if (!x.has(scenery)) {
+						x=x.room();
+					}
+					if (nextRoomDir<0) {
+						nextRoomDir=room().searchRoom(x);
+					}
+				}
+				if (nextRoomDir>=0) {
+					action=nextRoomDir;
+				}
+				else {
+					write("Diesen Ort kann ich nicht finden.^");
+					return(1);
+				}
+			
+			case(D_NORTH);
+			case(D_NORTHEAST);
+			case(D_EAST);
+			case(D_SOUTHEAST);
+			case(D_SOUTH);
+			case(D_SOUTHWEST);
+			case(D_WEST);
+			case(D_NORTHWEST);
+			case(D_UP);
+			case(D_DOWN);
+				// normale Fortbewegung, from kann Raum oder Fahrzeug sein
+				from=location();
+				if (from.has(scenery) || from.has(moveable)) {
+					from.goto(action,this);
+				}
+				else {
+					if (action==D_DOWN && from.has(supporter)) {
+						// Von einem Supporter herunter
+						return(this.onAction(A_STANDUP));
+					}
+					else {
+						write("<Der actor> <kannst kann> <dich sich> hier nicht fortbewegen.^");
+					}
+				}
+				return(1);
+				break;
+			
+			case(A_LOOK);
+				if (actor==player) {
+					where=room();
+					// Ausfuehrliche Raumbeschreibung, wenn location=Raum
+					n=isverbose;
+					isverbose=1;
+					where.description();
+					isverbose=n;
+				}
+				else {
+					write("<Der actor> schaut sich um.^");
+				}
+				return(1);
+				break;
+			
+			case(A_INVENTORY);
+				if (actor.objectsInside()>0) {
+					write("Du trägst:^");
+					shortList(this,C_ACC,0);
+				}
+				else {
+					write("Du hast nichts bei dir.^");
+				}
+				return(1);
+				break;
+			
+			case(A_TAKEALL);
+				fetch(x,x!=actor && scope(x) && x.has(takeable) && !x.in(actor),0) {
+					x.onAction(A_TAKE);
+					n++;
+				}
+				if (n==0) {
+					write("Du kannst hier nichts aufnehmen.^");
+				}
+				return(1);
+				break;
+			
+			case(A_TAKEEXCEPT);
+				fetch(x,x!=actor && scope(x) && x.has(takeable) && !x.in(actor) && !x.isfirst(),0) {
+					x.onAction(A_TAKE);
+					n++;
+				}
+				if (n==0) {
+					write("Du kannst hier nichts aufnehmen.^");
+				}
+				return(1);
+				break;
+			
+			case(A_DROPALL);
+				fetch(x,scope(x) && x.in(actor) && !x.has(worn) && !x.has(hidden),0) {
+					x.onAction(A_DROP);
+					n++;
+				}
+				if (n==0) {
+					write("Du hast gerade nichts abzulegen.^");
+				}
+				return(1);
+				break;
+			
+			case(A_DROPEXCEPT);
+				fetch(x,scope(x) && x.in(actor) && !x.has(worn) && !x.has(hidden) && !x.isfirst(),0) {
+					x.onAction(A_DROP);
+					n++;
+				}
+				if (n==0) {
+					write("Du hast gerade nichts abzulegen.^");
+				}
+				return(1);
+				break;
+
+			case(A_EXAMINE);
+				s=getLong();
+				if (s=="") {
+					s="Daran ist nichts Besonderes zu entdecken.^";
+				}
+				write(s);
+				return(1);
+				break;
+
+			case(A_EXAMINEALL);
+				// alle Dinge in Reichweite mit Namen und ohne detail werden untersucht
+				if (player==this) {
+					n=0;
+					string p;
+					fetch(x,scope(x) && !x.has(scenery) && !x.has(detail),0) {
+						s=x.getShort(C_NOM,0);
+						if (s!="") {
+							p = (n>0) ? "^<b>"+s+":</b> " : "<b>"+s+":</b> ";
+							write(p);
+							x.onAction(A_EXAMINE);
+							n++;
+						}
+					}
+				}
+				else {
+					write("<Der actor> hat jetzt alles untersucht.^");
+				}
+				return(1);
+				break;
+			
+			case(A_GIVE);
+				x=this;
+				if (x.isfirst() || x.issecond()) {
+					fetch (x, (x.isfirst() || x.issecond()) && (x!=this),0) {
+						if (x.has(takeable)) {
+							if (x.location()!=actor) {
+								write("(<Der actor> <nimmst nimmt> erst <den x>)^");
+								x.moveto(actor);
+							}
+							write("<Der actor> <gibst gibt> <dem this> <den x>.^");
+							x.moveto(this);
+						}
+						else {
+							write("<Den x> <kannst kann> <der actor> <dem this> nicht geben.^");
+						}
+					}
+				}
+				else {
+					write("Das geht nicht.^");
+				}
+				halt(1);
+				return(1);
+				break;
+			
+			case(A_ENTER);
+			case(A_EXIT);
+				n=0;
+				fetch (x,x.has(enterable) && (x.room()==actor.room()),0) {
+					if (n==0) {
+						this.enterOrExit(action, x);
+						n++;
+					}
+				}
+				if (n==0) {
+					// Rein und raus bei Raeumen mit einem Ein-/Ausgang
+					int i, j, k;
+					x=actor.room();
+					if (actor.location()==x) {
+						for (i=0; i<10; i++) {
+							if (x.exits[i]!=NULL) {
+								j++;
+								k = i; 
+							}
+						}
+					}
+					if (j==0) {
+						write("Hier geht es nirgendwo rein oder raus.^");
+					}
+					else {
+						if (j==1) {
+							x.goto(k, actor);
+						}
+						else {
+							write("Gebe bitte eine Himmelsrichtung an.^");
+						}
+					}
+				}
+				return(1);
+				break;
+			
+			case(A_WAIT);
+				write("Die Zeit vergeht ...^");
+				return(1);
+				break;
+			
+			case(A_LOCATION);
+				fetch (where,where.has(visited),1) {
+					write(where.getShort(C_NOM,0)+"^");
+					n++;
+				}
+				if (n==0) {
+					where=room();
+					write(where.getShort(C_NOM,0)+"^");
+
+				}
+				return(1);
+				break;
+			
+			case(A_VERBOSE);
+				isverbose=!isverbose;
+				s=(isverbose) ? "ein" : "aus";
+				write("Ausführliche Raumbeschreibungen sind jetzt "+s+"geschaltet.^");
+				return(1);
+				break;
+				break;
+			
+			case(A_SHOW);
+				fetch (x,x.isfirst() || x.issecond(),0) {
+					if (x!=this) {
+						// zeige dem NPC das schwert ODER zeige das Schwert dem NPC
+						if ((isfirst() && x.issecond()) || (issecond() && x.isfirst())) {
+							write("<Der actor> <zeigst zeigt> <dem this> <den x>.^");
+						}
+					}
+				}
+				return(1);
+				break;
+			
+			case(A_OBJECTS);
+				s = "Objekte, die du bereits erwähnt hast:^";
+				fetch(x, x.used(),1) {
+					where=x.location();
+					s += (where==player) ? " (Inventar)^" : " ("+where.getShort(C_ACC,0)+")^";
+					write(x.getShort(C_ACC,1)+s);
+				}
+				return(1);
+				break;
+			
+			case(A_ASKNIL);
+			case(A_TELLNIL);
+				// Frage ohne Thema
+				s=(action==A_ASKNIL) ? "Frage Person nach Thema." :
+					"Rede mit Person über Thema.";
+				write("Gebe bitte noch ein Thema an: " + s +
+					" Bei dem Thema sollte es sich um ein bekanntes Objekt handeln.^");
+				return(1);
+				
+			case(A_STANDUP);
+				x = location();
+				if (x.has(supporter)) {
+					moveto(x.location());
+					write("<Der actor> <stehst steht> wieder auf den Beinen.^");
+				}
+				else {
+					write("<Der actor> <stehst steht> doch schon auf den Beinen.^");
+				}
+				return(1);
+				
+			case(A_SITDOWN);
+			case(A_LIEDOWN);
+				s = (action==A_SITDOWN) ? "setzen" : "legen";
+				write("Gebe bitte an, worauf du <den actor> "+s+" möchtest.^");
+				return(1);
+				
+			default;
+				return(super.onAction(action));
+		}
+	}
+	
+	/*----------------------------------------*/
+	/* Behandelt A_ENTER, A_EXIT und A_GOINTO */
+	/*----------------------------------------*/
+	int enterOrExit(int action, object x) {
+		if (!x.has(enterable)) {
+			write("<Der actor> <kannst kann> nicht in oder auf <den x> gelangen.^");
+			return 0;
+		}
+		
+		if (!x.has(openable) || x.has(open)) {
+			if (!x.in(this)) {
+				string s=(x.has(container)) ? "in" : "auf";
+				if (action==A_ENTER) {
+					// rein
+					if (!actor.in(x)) {
+						actor.moveto(x);
+						write("<Der actor> <befindest befindet> <dich sich> jetzt "+s+" <dem x>.^");
+					}
+					else {
+						write("<Der actor> <befindest befindet> <dich sich> doch schon "+s+" <dem x>.^");
+					}
+				}
+				else {
+					// raus
+					if (actor.in(x)) {
+						actor.moveto(x.location());
+						write("<Der actor> verläßt <den x>.^");
+					}
+					else {
+						write("<Der actor> <befindest befindet> <dich sich> gar nicht "+s+" <dem x>.^");
+					}
+				}
+			}
+			else {
+				write("Dafür muß <der x> erst abgelegt werden.^");
+			}
+		}
+		else {
+			write("<Der x> muß erst geöffnet werden.^");
+		}
+		return 1;
+	}
+
+	/*----------------------------*/
+	/* Anweisungen/Anrede an NPC  */
+	/*----------------------------*/
+	int onOrder(int action) {
+		return(0);
+	}
+}

@@ -1,0 +1,24 @@
+
+void main(){
+
+string s = "vier";
+string s1= "Ananas";
+string sa[];
+
+write(s+" hat Länge "+strlen(s));
+
+write("^\ie\ ist an Position "+strstr("ie",s)+" von "+s);
+write("^\ie\ ist an Position "+strrstr("ie",s)+" von "+s);
+
+write("^\na\ ist an erster Position "+strstr("na",s1)+" von "+s1);
+write("^\na\ ist an letzter Position "+strrstr("na",s1)+" von "+s1);
+
+write("^Ab pos 2 3 Zeichen von \Ananas\ ist "+substr(s1,2,3));
+write("^Ab pos 3 3 Zeichen von \Ananas\ ist "+substr(s1,3,3));
+write("^Ab pos 3 3 Zeichen von \Ananas\ ist "+substr("Ananas",3,3));
+
+sa=split("Das sind vier Wörter"," ");
+write("^Split-Ergebnis: Teile = "+sizeof(sa));
+write("^sa[2] = "+sa[2]);
+}
+

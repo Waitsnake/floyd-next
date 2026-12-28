@@ -1,0 +1,25 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stditem.floyd>
+#include <stderror.floyd>
+
+
+class dem : stditem {
+  setShort("-Bombe");
+
+  void daemon(){
+    write("Ein Daemon läuft...^");
+  }
+
+}
+
+class hero {
+  setShort("+Hero");
+}
+
+void main(){
+ setPlayer(hero);
+ dem.startDaemon();
+ 
+}

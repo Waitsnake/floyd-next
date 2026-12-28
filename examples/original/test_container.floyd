@@ -1,0 +1,60 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+class raum:stdroom {
+	setShort("Ein Raum");
+	setLong("Die Raumbeschreibung.^");
+}
+
+class koffer:stditem {
+	setShort("+Koffer");
+	setLong("Der Koffer ...^");
+	moveto(raum);
+	with(hidden,container,enterable,openable,closeable);
+}
+
+class schuhe:stditem {
+	setShort("&Damenschuhe,&Schuhe,+Schuh");
+	setLong("Die Schuhe ...^");
+	with(takeable);
+	moveto(koffer);
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+				write("Ein Dutzend verschiedener Formen und Farben, alle in den Größen 42 oder 43.
+					Die meisten hast du noch nie gesehen, und einige hättest du deiner Nachbarin
+					auch nicht zugetraut.^");
+				return(1); break;
+			case(A_WEAR);
+				write("Die Schuhe sind leider alle zu klein. Aber du könntest jetzt ohnehin kein zu ihnen
+					passendes Kleid auftreiben.^");
+				return(1); break;
+			case(A_TAKE);
+				if (player.location()!=koffer) {
+					return(super.onAction(action));
+				}
+				else {
+					write("Die Schuhe haben im Schrank keinen Platz mehr.^");
+					return(1);
+				}
+				break;
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class pc:stdcreature {
+	moveto(raum);
+}
+
+void main() {
+	setPlayer(pc);
+	raum.description();
+}

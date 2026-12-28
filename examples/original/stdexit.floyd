@@ -1,0 +1,34 @@
+/*-------------------------------------------------*/
+/* stdexit:                                        */
+/* Basisklasse fuer Verbindungen zwischen Raeumen  */
+/* from,to: erster und zweiter Raum                */
+/*-------------------------------------------------*/
+/* Version 3.0.0 vom 07.04.2010 */
+
+class abstract stdexit:stdobject {
+	object from,to;
+	with(exit,open,hidden);
+
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+				if (getLong()!="") {
+					write(getLong());
+				}
+				else {
+					if (has(openable)) {
+						string s=(has(open)) ? "offen" : "geschlossen";
+						write("<Der this> ist "+s+".^");
+					}
+					else {
+						write("Daran ist nichts Besonderes zu entdecken.^");
+					}
+				}
+				return(1);
+
+			default;
+				return(super.onAction(action));
+		}
+	}
+
+}

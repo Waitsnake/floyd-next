@@ -1,0 +1,14 @@
+class stdcreature {
+    with(living);
+    int alive() { return(has(living)); }
+}
+
+class player:stdcreature {
+    with(hidden, !hidden);
+    int visible_flag() { return(has(hidden)); }
+}
+
+void main() {
+    write("Lebewesen: ", player.alive(), "^");
+    write("Versteckt: ", player.visible_flag(), "^");
+}

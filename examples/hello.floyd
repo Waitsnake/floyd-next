@@ -1,0 +1,6 @@
+// Minimalbeispiel für die Lexer-Entwicklung.
+// Ausführung kommt in einem späteren Meilenstein.
+void main() {
+    string gruss = "Hallo, Floyd!";
+    write(gruss);
+}

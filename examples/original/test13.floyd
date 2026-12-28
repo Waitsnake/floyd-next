@@ -1,0 +1,8 @@
+
+#define A_LOOK      16
+#define A_LOOKINTO  17
+
+
+verb("schaue|lage|l",A_LOOK,1);
+verb("schaue dich um",16,1);
+verb("schaue in|ins #noun",A_LOOKINTO,0);

@@ -1,0 +1,39 @@
+
+class baseitem {
+  void printme() {
+    write("baseitem^");
+  }
+}
+
+class item1 : baseitem {
+  void printme() {
+    write("item1^");
+  }
+  
+  int getInt(int i) {
+  	return (i);
+  }
+}
+
+class item2 : baseitem {
+  void printme() {
+    write("item2");
+  }
+  
+  object getOtherItem(int i) {
+  	return (item1);
+  }
+  
+  void printOtherItem() {
+    getOtherItem(2).printme();
+  }
+}
+
+void main() {
+	int x;
+	item2.getOtherItem(3).printme();	
+	item2.printOtherItem();
+	
+	x=item2.getOtherItem(3).getInt(4);
+	write("x="+x);
+}

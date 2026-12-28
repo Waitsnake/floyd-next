@@ -1,0 +1,21 @@
+// Floyd named classes: inherited fields, methods and init()
+class basis {
+    int punkte=2;
+    void init() {
+        punkte=punkte+3;
+    }
+    int wert() {
+        return(punkte);
+    }
+}
+
+class uhr:basis {
+    int stunde=7;
+    int zeigeZeit() {
+        return(stunde+wert());
+    }
+}
+
+void main() {
+    write("Ergebnis: ",uhr.zeigeZeit(),"^");
+}

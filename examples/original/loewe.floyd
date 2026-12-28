@@ -1,0 +1,29 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd> 
+
+class loewe {
+	setShort("+Diener"); 
+}
+
+class raum:stdroom {
+	setShort("Raum");
+	
+	void init() {
+		setLong("abc^");
+	}
+}
+
+void main() {
+	int k,a; 
+	for (k=C_NOM; k<=C_DAT; k++) {
+		for (a=0; a<3; a++) {
+			write(loewe.getShort(k,a)+"^"); 
+   	}
+	}
+}

@@ -1,0 +1,16 @@
+class room {
+    setShort("das Zimmer");
+    setLong("Ein kleines Zimmer.");
+}
+
+class key {
+    setShort("der Schlüssel");
+    void place() { moveto(room); }
+    int is_in_room() { return(in(room)); }
+}
+
+void main() {
+    key.place();
+    write("Kurzname: ", key.getShort(0, 1), "^");
+    write("Im Zimmer: ", key.is_in_room(), "^");
+}

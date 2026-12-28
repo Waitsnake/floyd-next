@@ -1,0 +1,82 @@
+/* ------------------------------------------------------------------------	*/
+/* errno:   gibt an, zu welchem Platzhalter kein passendes Wort mehr		*/
+/*          gefunden wurde													*/
+/* lastWord: erstes nicht erkanntes Wort									*/
+/* lastClass erste nicht erkannte Klasse, d.h. Klassenname wurde gefunden,	*/
+/*          Platzhalter passt aber nicht auf diese Klasse					*/
+/* ------------------------------------------------------------------------	*/
+/* Version 3.1 vom 20.12.2010 */
+
+void parserError(int errno, string lastWord, object lastClass) {
+	string s;
+	switch(errno) {
+		case(0);
+			// unbekanntes Wort
+			s="Ich kenne das Wort \"+lastWord+"\ nicht.";
+			break;
+
+		case(1);
+			// Klasse ausser Scope
+			s="Ich kann hier <!einen lastClass> entdecken.";
+			break;
+
+		case(2);
+			// #single
+			s="Dieses Verb erlaubt leider keine Aufzählungen.";
+			break;
+
+		case(3);
+			// #multi
+			s="Dieses Verb erfordert neben <dem lastClass> mindestens ein weiteres Objekt.";
+			break;
+
+		case(4);
+			// #reachable
+			s="Hierfür <mußt muß> <der actor> <den lastClass> erst ablegen.";
+			setNoun(lastClass);
+			break;
+
+		case(5);
+			// #held
+			s="Hierfür <mußt muß> <der actor> <den lastClass> halten.";
+			setNoun(lastClass);
+			break;
+
+		case(6);
+			// #inside
+			if (lastClass != player) {
+				s = "<Der lastClass muß müssen> sich hierfür in einem Behälter befinden.";
+			}
+			else {
+				s = "Du mußt dich hierfür in einem Behälter befinden.";
+			}
+			setNoun(lastClass);
+			break;
+
+		case(7);
+			// #function
+			s="Ich bin mir nicht sicher, was ich mit <dem lastClass> machen soll.";
+			setNoun(lastClass);
+			break;
+
+		case(8);
+			// nur erstes Wort erkannt, unvollstaendige Eingabe
+			s="Dieses Verb erfordert noch mindestens ein Objekt oder eine andere Reihenfolge.";
+			break;
+
+		case(9);
+			// angesprochnenen NPC nicht gefunden
+			s="Ich kann nicht erkennen, wen du anreden möchtest.";
+			break;
+
+		case(10);
+			//  erstes Wort nicht erkannt
+			s="Dieses Verb kenne ich leider nicht.";
+			break;
+
+		case(11);
+			// sonstige Fehler beim parsen
+			s="Ich verstehe deine Eingabe leider nicht.";
+	}
+	write(s+"^");
+}

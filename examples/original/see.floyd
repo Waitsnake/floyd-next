@@ -1,0 +1,14 @@
+#include <stdconst.floyd> 
+
+class loewe {
+	setShort("+See"); 
+}
+
+void main() {
+	int k,a; 
+	for (k=C_NOM; k<=C_DAT; k++) {
+		for (a=0; a<3; a++) {
+			write(loewe.getShort(k,a)+"^"); 
+   	}
+	}
+}

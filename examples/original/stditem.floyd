@@ -1,0 +1,510 @@
+/*-------------------------------------------------------------*/
+/* stditem:                                                    */
+/* Basisklasse fuer Gegenstaende                               */
+/* robe: Verb fuer Kleidung im Inventar                        */
+/*-------------------------------------------------------------*/
+/* Version 3.0.3 vom 16.10.2010 */
+
+class abstract stditem:stdobject {
+
+	// Status von Kleidungsstücken
+	string robe="angezogen";
+	string disrobe = "ausgezogen";
+
+	// support = wie auf dem Supporter (stehen, liegen)?
+	string s_support="liegt";
+	string p_support="liegen";
+	
+	// Anzahl Runden, die Nahrung gegessen werden kann
+	int food = 0; 
+	
+	with(underground, back);
+
+	/*-------------------------------------------------*/
+	/* Ereignisbehandlung fuer Gegenstaende in Eingabe */
+	/*-------------------------------------------------*/
+	int onAction(int action) {
+		object x1,x2;
+		string s1,s2;
+		int ok,n;
+		x1=this;
+
+		switch(action) {
+			case(A_LOOKON);
+			case(A_EXAMINE);
+				s1=getLong();
+				if (s1=="") {
+					if (has(switchable) || (has(openable) && !has(open))) {
+						s1="<Der this> ist ";
+						if (has(switchable)) {
+							s1+=(has(on)) ? "eingeschaltet.^" : "ausgeschaltet.^";
+						}
+						else {
+							s1+="geschlossen.^";
+						}
+					}
+					else {
+						s1="Daran ist nichts Besonderes zu entdecken.^";
+					}
+				}
+				write(s1);
+				if (has(container) && (has(open) || has(transparent)) && (items()>0)) {
+					// Inhalt von Behaelter auflisten
+					onAction(A_LOOKINTO);
+				}
+				n=items();
+				if ((has(supporter)) && (n>0) && (n>1 || !player.in(this))) {
+					// Dinge auf Ablage auflisten
+					s1="Auf <dem this> ";
+					s1+=(items()==1) ? s_support : p_support;
+					write(s1+" ");
+					longList(this,C_NOM);
+				}
+				return(1);
+				break;
+
+			case(A_TAKE);
+				if (location()!=actor) {
+					if (has(takeable)) {
+						write("<Der actor> <trägst trägt> jetzt <den this>.^");
+						moveto(actor);
+					}
+					else {
+						write("<Der this läßt lassen> sich nicht aufnehmen.^");
+					}
+				}
+				else {
+					write("<Der actor> <hast hat> <den this> doch schon.^");
+				}
+				return(1);
+				break;
+
+			case(A_TAKEOUT);
+				// nimm x2 aus x1
+				if (x1.issecond()) {
+					if (x1.has(container)) {
+						fetch(x2,x2.isfirst(),0) {
+							if (x2.in(x1)) {
+								if (x1.has(open)) {
+									x2.onAction(A_TAKE);
+								}
+								else {
+									write("<Der x1 muß müssen> erst geöffnet werden.^");
+								}
+							}
+							else {
+								write("<Der x2 befindet befinden> sich nicht in <dem x1>.^");
+								if (x1==x2) {
+									halt(1);
+								}
+							}
+						}
+					}
+					else {
+						write("Aus <dem x1> kann nichts entnommen werden.^");
+					}
+				}
+				return(1);
+				break;
+
+			case(A_DROP);
+				if (has(takeable)) {
+					if (has(worn)) {
+						if (robe=="angezogen") {
+							write("(Du ziehst erst <den this> aus.)^");
+						}
+						else {
+							write("(Du setzt erst <den this> ab.)^");
+						}
+						with(~worn);
+					}
+					moveto(actor.location());
+					write("<Der actor> <legst legt> <den this> ab.^");
+				}
+				else {
+					write("<Der this kann können> nicht abgelegt werden.^");
+				}
+				return(1);
+				break;
+
+			case(A_DROPINTO);
+				// lege alle x2 in x1
+				if (x1.issecond() && x1.has(container)) {
+					if (x1.has(open) || actor.in(x1)) {
+						fetch(x2,x2.isfirst(),0) {
+							if ((x2.has(takeable) || x2==actor) && x2!=x1 && !x1.in(x2)) {
+								if (x2.in(actor) || x2==actor) {
+									write("<Der actor> <legst legt> <den x2> in <den x1>.^");
+									if (x2.has(worn)) {
+										x2.with(~worn);
+									}
+									x2.moveto(x1);
+								}
+								else {
+									write("<Der actor> <mußt muß> <den x2> dafür erst aufnehmen.^");
+								}
+							}
+							else {
+								write("<Der actor> <kannst kann> <den x2> nicht in <den x1> legen.^");
+								if (x1==x2) {
+									halt(1);
+								}
+							}
+						}
+						if (count==0) {
+							write("Ich kann hier nichts in <den x1> legen.^");
+						}
+					}
+					else {
+						write("<Der x1 muß müssen> erst geöffnet werden.^");
+						halt(2);
+					}
+					return(1);
+				}
+				else {
+					return(0);
+				}
+				break;
+
+			case(A_DROPALLINTO);
+				// lege alles (aus dem Inventar) in x1
+				if (x1.isfirst() && x1.has(container)) {
+					if (x1.has(open) || actor.in(x1)) {
+						fetch(x2,x2.in(actor) && x2.has(takeable) && !x2.has(hidden) && x2!=x1,0) {
+							write("<Der actor> <legst legt> <den x2> in <den x1>.^");
+							if (x2.has(worn)) {
+								x2.with(~worn);
+							}
+							x2.moveto(x1);
+						}
+						if (count==0) {
+							write("Ich kann hier nichts in <den x1> legen.^");
+						}
+					}
+					else {
+						write("<Der x1 muß müssen> erst geöffnet werden.^");
+						halt(2);
+					}
+					return(1);
+				}
+				break;
+
+			case(A_DROPON);
+			case(A_SITON);
+				// lege x2 auf x1
+				if (x1.issecond() && x1.has(supporter)) {
+					fetch(x2,x2.isfirst(),0) {
+						if (x2.in(x1)) {
+							s1 = (x2==player) ? "befindest dich" : "befindet sich"; 
+							write("<Der x2> "+s1+" bereits auf <dem x1>.^");
+							return(1);						
+						}
+						if ((x2.has(takeable) || x2==actor) && (x2!=x1) && (!x1.in(x2))) {
+							if (x2.in(actor) || x2==actor) {
+								s1 = (action==A_DROPON) ? 
+									"<Der actor> <legst legt> <den x2> auf <den x1>.^" : 
+									"<Der actor> setzt <den x2> auf <den x1>.^";
+								write(s1);
+								if (x2.has(worn)) {
+									x2.with(~worn);
+								}
+								x2.moveto(x1);
+							}
+							else {
+								write("<Der actor> <mußt muß> <den x2> dafür erst aufnehmen.^");
+							}
+						}
+						else {
+							s1 = (action==A_DROPON) ? "legen" : "setzen";
+							write("<Der actor> <kannst kann> <den x2> nicht auf <den x1> "+s1+".^");
+							if (x1==x2) {
+								halt(1);
+							}
+						}
+					}
+					if (count==0) {
+						write("Ich kann hier nichts auf <den x1> legen.^");
+					}
+					return(1);
+				}
+				break;
+
+			case(A_DROPACTON);
+			case(A_SETACTON);
+				// lege oder setze actor auf x1
+				if (x1.has(supporter)) {
+					x2 = actor;
+					if (x2.in(x1)) {
+						s1 = (x2==player) ? "befindest dich" : "befindet sich"; 
+						write("<Der x2> "+s1+" bereits auf <dem x1>.^");
+						return(1);						
+					}
+					if ((x2.has(takeable) || x2==actor) && (x2!=x1) && (!x1.in(x2))) {
+						if (x2.in(actor) || x2==actor) {
+							s1 = (action==A_DROPACTON) ? 
+								"<Der actor> <legst legt> <den x2> auf <den x1>.^" : 
+								"<Der actor> setzt <den x2> auf <den x1>.^";
+							write(s1);
+							if (x2.has(worn)) {
+								x2.with(~worn);
+							}
+							x2.moveto(x1);
+						}
+						else {
+							write("<Der actor> <mußt muß> <den x2> dafür erst aufnehmen.^");
+						}
+					}
+					else {
+						s1 = (action==A_DROPACTON) ? "legen" : "setzen";
+						write("<Der actor> <kannst kann> <den x2> nicht auf <den x1> "+s1+".^");
+						if (x1==x2) {
+							halt(1);
+						}
+					}
+					return(1);
+				}
+				break;
+
+			case(A_TAKEFROM);
+				// nimm x2 von x1
+				if (x1.issecond()) {
+					if (x1.has(supporter)) {
+						fetch(x2,x2.isfirst(),0) {
+							if (x2.in(x1)) {
+								x2.onAction(A_TAKE);
+							}
+							else {
+								write("<Der x2 befindet befinden> sich nicht auf <dem x1>.^");
+								if (x1==x2) {
+									halt(1);
+								}
+							}
+						}
+					}
+					else {
+						write("Von <dem x1> kann nichts heruntergenommen werden.^");
+					}
+				}
+				return(1);
+				break;
+
+			case(A_TAKEALLOUT);
+				// nimm alles aus Container (in Inventar)
+				if (x1.isfirst() && x1.has(container)) {
+					if (x1.has(open) || actor.in(x1)) {
+						fetch(x2,x2.in(x1) && x2.has(takeable) && !x2.has(hidden),0) {
+							x2.onAction(A_TAKE);
+						}
+						if (count==0) {
+							write("Ich kann hier nichts aus <dem x1> nehmen.^");
+						}
+					}
+					else {
+						write("<Der x1 muß müssen> erst geöffnet werden.^");
+						halt(2);
+					}
+					return(1);
+				}
+				break;
+
+			case(A_TAKEALLFROM);
+				// nimm alles von Supporter (in Inventar)
+				if (x1.isfirst() && x1.has(supporter)) {
+					fetch(x2,x2.in(x1) && x2.has(takeable) && !x2.has(hidden),0) {
+						x2.onAction(A_TAKE);
+					}
+					if (count==0) {
+						write("Ich kann hier nichts vom <~dem x1> nehmen.^");
+					}
+					return(1);
+				}
+				break;
+
+			case(A_LOOKINTO);
+			case(A_SCAN);
+				if (has(container)) {
+					if (!has(locked)) {
+						if (!has(open) && !has(transparent)) {
+							write("(Zuerst <öffnest öffnet> <der actor> <den this>.)^");
+							with(open);
+						}
+						n=objectsInside();
+						if (n>0) {
+							s1=(n>1) ? "befinden" : "befindet";
+							if (player.location()!=this) {
+								write("In <dem this> "+s1+" sich ");
+							}
+							else {
+								write("Neben dir "+s1+" sich in <dem this> noch ");
+							}
+							longList(this,C_NOM);
+						}
+						else {
+							if (player.location()!=this) {
+								write("<Der this ist sind> leer.^");
+							}
+						}
+					}
+					else {
+						write("<Der this ist sind> verschlossen.^");
+					}
+				}
+				else {
+					write("In <den this> läßt sich nicht hineinschauen.^");
+				}
+				return(1);
+				break;
+
+			case(A_GIVEME);
+				if (actor!=player) {
+					if (x1.location()!=player) {
+						if (x1.has(takeable)) {
+							write("<Der actor> gibt dir <den this>.^");
+							moveto(player);
+						}
+						else {
+							write("<Der this läßt lassen> sich nicht weggeben.^");
+						}
+
+					}
+					else {
+						write("Du hast <den this> schon.^");
+					}
+				}
+				else {
+					write("Wer soll das tun?^");
+				}
+				return(1);
+				break;
+
+			case(A_SWITCHON);
+			case(A_SWITCHOFF);
+				if (has(switchable)) {
+					ok=has(on);
+					if ((ok && action==A_SWITCHOFF) || (!ok && action==A_SWITCHON)) {
+						s1=(ok) ? "ausgeschaltet.^" : "eingeschaltet.^";
+						toggle(on);
+						write("<Der this ist sind> jetzt "+s1);
+					}
+					else {
+						s1=(action==A_SWITCHON) ? "eingeschaltet.^" : "ausgeschaltet.^";
+						write("<Der this ist sind> bereits "+s1);
+					}
+				}
+				else {
+					write("<Der this läßt lassen> sich nich ein- oder ausschalten.^");
+				}
+				return(1);
+				break;
+
+			case(A_WEAR);
+			case(A_DISROBE);
+				// Kleidung anziehen/ausziehen
+				if (has(wearable)) {
+					if (location()!=actor) {
+						write("(<Der actor> <nimmst nimmt> erst <den this>.)^");
+						moveto(actor);
+					}
+					ok=has(worn);
+					if ((ok && action==A_DISROBE) || (!ok && action==A_WEAR)) {
+						s1=(ok) ? disrobe+".^" : robe+".^";
+						toggle(worn);
+						write("<Der actor> <hast hat> <den this> jetzt " + s1);
+					}
+					else {
+						if (action==A_WEAR) {
+							write("<Der actor> <trägst trägt> <den this> bereits.^");
+						}
+						else {
+							write("<Der actor> <hast hat> <den this> doch gar nicht " + robe + ".^");
+						}
+					}
+				}
+				else {
+					write("<Der this kann können> nicht " + robe + " werden.^");
+				}
+				return(1);
+				break;
+
+			case(A_READ);
+				write("An <dem this> gibt's nichts zu lesen.^");
+				return(1);
+				break;
+				
+				//---------------------------------
+				// esse Objekt
+				//---------------------------------
+			case(A_EAT);
+				if (has(edible)) {
+					food--;
+					s1 = (food<1) ? "Du hast <den this> jetzt aufgegessen.^" : 
+						"Du ißt von <dem this>.^";
+					write(s1);
+				}
+				else {
+					write("<Der this> ist ungenießbar.^");
+				}
+				return(1);
+				
+				//---------------------------------
+				// trinke Objekt
+				//---------------------------------
+			case(A_DRINK);
+				if (has(potable)) {
+					food--;
+					s1 = (food<1) ? "Du hast <den this> jetzt ausgetrunken.^" : 
+						"Du trinkst von <dem this>.^";
+					write(s1);
+				}
+				else {
+					write("<Der this> ist ungenießbar.^");
+				}
+				return(1);
+				
+				//---------------------------------
+				// ziehe Objekt
+				//---------------------------------
+			case(A_PULL);
+				write("Gebe bitte an, wohin du <den this> bewegen möchtest:
+					\ziehe <den this> nach Süden\.^");
+				return(1);
+				
+				//---------------------------------
+				// betrete Objekt
+				//---------------------------------
+			case(A_GOINTO);
+				actor.enterOrExit(A_ENTER, this);
+				return(1);
+				
+			default;
+				return(super.onAction(action));
+		}
+	}
+	
+	/*--------------------------------------------------------------*/
+	/* Bewegt Spieler/NPC (who) mit dieser Klasse in Richtung dir,  */
+	/* wenn Klasse ein Fahrzeug (moveable) ist. Dafuer wird einfach */
+	/* die goto() Routine des aktuellen Raums aufgerufen            */
+	/*--------------------------------------------------------------*/
+	void goto(int dir, object who) {
+		object locus;
+		if (has(moveable)) {
+			locus=location();
+			locus.goto(dir,this);
+		}
+		else {
+			write("<Der this läßt lassen> sich nicht fortbewegen.^");
+		}
+	}
+	/*----------------------------------------------------------------*/
+	/* Gibt Behaelternamen in Statuszeile aus, wenn sich Spieler in   */
+	/* einem  Behaelter befindet                                      */
+	/*----------------------------------------------------------------*/
+	string StatusLine() {
+		string s;
+		object where;
+		s=(has(enterable)) ? " (in " : " (auf ";
+		where=location();
+		return(where.StatusLine()+s+getShort(C_DAT,2)+")");
+	}
+}

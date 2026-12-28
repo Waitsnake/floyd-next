@@ -1,0 +1,3 @@
+void main() {
+	write("Ein Test: Ä Ö Ü ß ö ä ü OK?^");
+}

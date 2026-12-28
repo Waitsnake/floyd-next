@@ -1,0 +1,8 @@
+#include <eins.floyd>
+
+class Test2 {	
+	
+	void print() {
+		write(1);
+	}
+}

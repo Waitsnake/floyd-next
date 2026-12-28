@@ -1,0 +1,3431 @@
+/*
+	Ein Fall in Jashpur
+	Geschrieben von Oliver Berse 2010
+*/
+
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+#define A_BUY			100
+#define A_CLIMBUP		101
+#define A_CLIMBDOWN		102
+#define A_CLIMBNIL		103
+#define A_LOOKTHROUGH	104
+#define A_DRAG			105
+#define A_SWIM			106
+#define A_SIT			107
+#define A_STANDUP		108
+#define A_FOLLOW		109
+#define A_SNIFF			110
+#define A_MOVE			111
+#define A_STREW			112
+#define A_SMELL			113
+#define A_EAT			114
+#define A_THROW			115
+#define A_HELP			116
+#define A_PERFORM		117
+
+
+verb("kaufe|bezahle #noun", A_BUY, 0);
+verb("beobachte #noun", A_EXAMINE, 0);
+verb("schaue #noun zu", A_EXAMINE, 0);
+verb("klettere|steige auf #noun", A_CLIMBUP, 0);
+verb("klettere|steige vom|von #noun", A_CLIMBDOWN, 0);
+verb("klettere|steige runter|hinab|ab", A_CLIMBDOWN, 0);
+verb("klettere|steige vom|von #noun herab|runter|ab", A_CLIMBDOWN, 0);
+verb("klettere|steige #noun", A_CLIMBNIL, 0);
+verb("schaue|blicke|gucke aus|durch|durchs #noun",A_LOOKTHROUGH,0);
+verb("ziehe #noun auf|heraus|raus", A_DRAG, 0);
+verb("schwimme|bade|gehe in|im|ins #noun", A_SWIM, 0);
+verb("werfe|wirf #held in|ins #single",A_DROPINTO,0);
+verb("werfe|wirf alles in|ins #single",A_DROPALLINTO,0);
+verb("setze #noun auf|in #noun", A_SIT, 0);
+verb("stehe auf", A_STANDUP, 0);
+verb("folge|verfolge #noun", A_FOLLOW, 0);
+verb("gehe|laufe #noun hinterher|nach", A_FOLLOW, 0);
+verb("lasse|laße #noun an|am #noun riechen|schnüffeln", A_SNIFF, 0);
+verb("halte #noun #noun hin", A_SHOW, 0);
+verb("setze|nimm #noun ab", A_DISROBE, 0);
+verb("setze #noun auf", A_WEAR, 0);
+
+
+// Bodenplatte im Tempel
+verb("hebe|nehme|nimm #noun an|hoch", A_MOVE, 0);
+verb("schiebe|verschiebe #noun zur|bei seite", A_MOVE, 0);
+verb("schiebe|verschiebe #noun weg|zurück", A_MOVE, 0);
+
+verb("streue|verteile|verstreue #noun auf|in|aus #noun", A_STREW, 0);
+verb("streue|verteile|verstreue #noun", A_STREW, 0);
+verb("rieche|schnüffel an|am #noun", A_SMELL, 0);
+verb("rieche", A_SMELL, 0);
+verb("esse|iss|iß #noun", A_EAT, 0);
+verb("probiere|schmecke #noun", A_EAT, 0);
+verb("probiere von|vom #noun", A_EAT, 0);
+verb("wirf|werfe #single auf #noun", A_THROW, 0);
+verb("hilfe", A_HELP, 1);
+
+// neue Kommunikation ueber alle Objekte
+verb("spreche|sprich|rede mit #noun über #oos",A_TELL,0);
+verb("erzähle #noun von|vom #oos",A_TELL,0);
+verb("frage #noun nach #oos",A_ASK,0);
+
+#define MAX_CONVERSATION 15 // Anzahl Stichwoerter und Reaktionen von NPC
+#define MAX_COMMANDS 5 		// Anzahl erlaubter Kommandos an NPC
+
+string talk(object npc, object cls) {
+	string s;
+	
+	if (npc==verkaeufer) {
+		switch(cls) {
+			case(affe);
+			case(sadhu);
+				s="\Der Fakir mit seinem Äffchen sitzt hier jeden Tag, Sahib.\^";
+				break;
+			case(rupie);
+			case(zeitung);
+				s="Für eine Rupie verkaufe ich Euch eine Zeitung, Sahib.^";
+				break;
+			default;
+				s="Der Junge nickt und bietet dir eine Zeitung an. \Ihr habt heute
+					schon die Zeitung gelesen, Sahib?\^";
+		}
+	}
+	
+	if (npc==sadhu) {
+		switch(cls) {
+			case(zeitung);
+				s="\Ich habe heute noch keine Zeitung gelesen, Sahib.\^";
+				break;
+			case(affe);
+				s="\Es ist ein Tempelaffe aus Kantipur. Nehmt Euch etwas Zeit
+					und beobachtet ihn.\^";
+				break;
+			case(pulver);
+				s=(pulver.has(open)) ? "\Die Dose mit dem Pulver" : "\Die Dose";
+				s+=" trug das Äffchen schon bei sich als ich es in
+					Kantipur fand.\^";
+				break;
+			default;
+				s="Davon weiß der Fakir nichts zu erzählen.^";
+		}
+	}
+	
+	if (npc==hewitt) {
+		switch(cls) {
+			case(bilder);
+				s="Die Bilder in der Halle zeigen Savitri, die erste Ehefrau des Rajas, und ihren Sohn Ganesh.^";
+				break;
+			case(russen);
+				s="\Ich kann mir nicht vorstellen, daß die Russen etwas
+					mit dem Anschlag auf den Sohn des Rajas zu tun haben.\^";
+				break;
+			case(zeitung);
+				s="\Lesen sie die Zeitung. Zwei russische Spione wurden in
+					Lahore verhaftet.\^";
+				break;
+			case(tiger);
+				s="\Sakira war der Palasttiger des Rajas. Jemand hat ihn aus seinem
+					Käfig befreit, um seinen Sohn anzugreifen.\^";
+				break;
+			case(ganesh);
+				s="\Der ältere Sohn des Rajas war selten in Jashpur, meistens in
+					England. Ich glaube, er fühlte sich nach dem Tot seiner Mutter unserer
+					Heimat mehr verbunden als seinem Staat.\^";
+				break;
+			case(mahout);
+				s="\Der Mahout? Er führt den Staatselefanten schon lange.\^";
+				break;
+			case(biswan);
+				s="\Mr. Biswan Singh dient dem Raja seit 20 Jahren. An seiner
+					Loyalität kann kein Zweifel bestehen.\^";
+				break;
+			case(raja);
+				s="\Der Raja regiert Jashpur seit dreißig Jahren und gab der
+					Regierung noch keinen Anlaß zur Klage.\^";
+				break;
+			case(rani);
+				s="\Rani Shirmala ist de zweite Ehefrau des Rajas und Mutter
+					Raos.\^";
+				break;
+			case(savitri);
+				s="\Savitri war die erste Ehefrau des Rajas. Sie starb vor
+					elf Jahren. Ihr Sohn starb im Januar an der Schwindsucht.\^";
+				break;
+			case(rao);
+				s="\Rao ist der Sohn des Rajas und der Rani Shirmala. Wir
+					fürchten, sein Leben ist in Gefahr.\^";
+				break;
+			case(julia);
+				s="\Rao soll im Herbst in ein englisches Internat gehen, wie
+					sein Halbbruder. Dank Mrs. Sedlays Unterstützung wird ihm das
+					keine Probleme bereiten.\^";
+				break;
+			case(babur);
+				if (babur.room()==pc.room()) {
+					s="<~der npc> streichelt Babur. \Er ist der Jagdhund des
+						Rajas und hat eine ausgezeichnete Spürnase.\.^";
+				}
+				else {
+					s="\Er ist der Jagdhund des	Rajas und hat eine
+						ausgezeichnete Spürnase. Wo er jetzt wohl steckt?\^";
+				}
+				break;
+			case(pulver);
+				s="\Ein Pulver in einer Teedose? Nein, ich habe keine
+					Idee, wofür das gut sein soll.\^";
+				break;
+			case(buch);
+				s="\Ein Buch in einer fremden Sprache? Von 1620? Nehmen
+					Sie solchen Hokuspokus nicht ernst.\^";
+				break;
+			case(brief);
+				s="\Ein Brief von einem Lord Westcott? Zeigen Sie ihn mir
+					bitte einmal.\^";
+				break;
+			case(attentat);
+				s="\Den genauen Hergang kann Ihnen der Sohn des Rajas
+					schildern.\^";
+				break;
+			case(zeitung);
+				s="\Haben Sie von den Russen gelesen? Aber ich glaube nicht,
+					dass die etwas mit Jashpur zu tun haben.\^";
+				break;
+			case(affe);
+			case(sadhu);
+				s="\Schauen Sie ihm einmal zu. Er beherrscht einige erstaunliche
+					Kunststücke.\^";
+				break;
+			default;
+				s="Dazu fällt <dem npc> nichts ein.^";
+		}
+	}
+		
+	if (npc==biswan) {
+		switch(cls) {
+			case(bilder);
+				s="Die Bilder in der Halle zeigen Savitri, die erste Ehefrau des Rajas, und ihren Sohn Ganesh.^";
+				break;
+			case(tempel);
+				s="\Seit der Vater des Rajas den Tempel in der Stadt
+					errichten ließ, besucht niemand mehr den kleinen
+					Tempel im Palastgarten.\^";
+				break;
+			case(medaillon);
+				s="\Das Medaillon gehörte Savitri. Es zeigt eine Fotografie des
+					jungen Ganesh. Wir bewahren Savitris Schmuck in ihren
+					Räumen, die wir nicht verändern.\^";
+				break;
+			case(tiger);
+				s="\Sakira war unser Palasttiger. Jemand hat ihn aus seinem
+					Käfig befreit, um Rao anzugreifen.\^";
+				break;
+			case(ganesh);
+				s="\Ganesh war seit seinem Studium in Oxford häufiger in England
+					als in Indien. Erst die Schwindsucht hielt ihn seine
+					letzten Monate in Jashpur.\^";
+				break;
+			case(mahout);
+				s="\Der Mahout? Er führt den Staatselefanten schon lange.\^";
+				break;
+			case(hewitt);
+				s="\Mr. Hewitt vertritt die Regierung am Hof seit vier Jahren.\^";
+				break;
+			case(raja);
+				s="\Raja Bahadur regiert Jashpur seit dreißig Jahren. Meine Familie
+					diente schon seinem Großvater.\^";
+				break;
+			case(rani);
+				s="\Rani Shirmala ist de zweite Ehefrau des Rajas und Mutter
+					Raos.\^";
+				break;
+			case(savitri);
+				s="\Die erste Ehefrau des Rajas starb vor elf Jahren.\^";
+				break;
+			case(rao);
+				s="\Rao ist der Sohn des Rajas und der Rani Shirmala. Wir
+					fürchten, sein Leben ist in Gefahr.\^";
+				break;
+			case(julia);
+				s="\Rao soll im Herbst in ein englisches Internat gehen, wie
+					sein Halbbruder. Dank Mrs. Sedlays Unterstützung wird ihm das
+					keine Probleme bereiten.\^";
+				break;
+			case(babur);
+				if (babur.room()==pc.room()) {
+					s="<~der npc> streichelt Babur. \Er ist der Jagdhund des
+						Rajas und hat eine ausgezeichnete Spürnase.\.^";
+				}
+				else {
+					s="\Er ist der Jagdhund des	Rajas und hat eine
+						ausgezeichnete Spürnase. Wo er jetzt wohl steckt?\^";
+				}
+				break;
+			case(pulver);
+				s="\Ein Pulver in einer Teedose? Nein, ich habe keine
+					Idee, wofür das gut sein soll.\^";
+				break;
+			case(buch);
+				s="\Ein Buch in einer fremden Sprache? Nein, Sahib.
+					Davon weiß ich nichts.\^";
+				break;
+			case(brief);
+				s="\Ein Brief von einem Lord Westcott? Zeigen Sie ihn mir
+					bitte einmal.\^";
+				break;
+			case(attentat);
+				s="\Den genauen Hergang kann Ihnen der Sohn des Rajas
+					schildern.\^";
+				break;
+			case(zeitung);
+				s="\Haben Sie von den Russen gelesen? Aber ich glaube nicht,
+					dass die etwas mit Jashpur zu tun haben.\^";
+				break;
+			case(affe);
+			case(sadhu);
+				s="\Schauen Sie ihm einmal zu. Er beherrscht einige erstaunliche
+					Kunststücke.\^";
+				break;
+			default;
+				s="Dazu fällt <dem npc> nichts ein.^";
+		}
+	}
+	
+	if (npc==raja) {
+		switch(cls) {
+			case(bilder);
+				s="Die Bilder in der Halle zeigen Savitri, meine erste Ehefrau, und unseren Sohn Ganesh.^";
+				break;
+			case(tempel);
+				s="\Seit mein Vater den Tempel in der Stadt
+					errichten ließ, besucht niemand mehr den kleinen
+					Tempel im Garten.\^";
+				break;
+			case(medaillon);
+				s="\Das Medaillon gehörte Savitri. Es zeigt eine Fotografie des
+					jungen Ganesh. Wir bewahren Savitris Schmuck in ihren
+					Räumen, die wir nicht verändern.\^";
+				break;
+			case(tiger);
+				s="\Sakira war unser Palasttiger. Jemand hat ihn aus seinem
+					Käfig befreit, um Rao anzugreifen.\^";
+				break;
+			case(ganesh);
+				s="\Ganesh war seit seinem Studium in Oxford häufiger in England
+					als in Indien. Erst die Schwindsucht hielt ihn seine
+					letzten Monate in Jashpur. Er hat den Tod seiner Mutter nie
+					überwunden.\^";
+				break;
+			case(mahout);
+				s="\Der Mahout? Er führt den Staatselefanten schon lange.\^";
+				break;
+			case(hewitt);
+				s="\Mr. Hewitt vertritt die Regierung am Hof seit vier Jahren.\^";
+				break;
+			case(biswan);
+				s="\Die Familie von Mr. Singh diente bereits meinem
+					Großvater. An seiner Loyalität kann kein Zweifel bestehen.\^";
+				break;
+			case(rani);
+				s="\Rani Shirmala ist meine zweite Ehefrau und Mutter Raos.\^";
+				break;
+			case(savitri);
+				s="\Meine erste Ehefrau starb vor elf Jahren an der Schwindsucht.\^";
+				break;
+			case(rao);
+				s="\Ich fürchte um das Leben meines letzten Sohnes. Bitte klären
+					Sie das Attentat auf.\^";
+				break;
+			case(julia);
+				s="\Mrs. Sedlays bereitet Rao seit einem Jahr auf ein Internat
+					in England vor.^";
+				break;
+			case(babur);
+				if (babur.room()==pc.room()) {
+					s="<~der npc> streichelt Babur. \Er ist unser Jagdhund und
+						hat eine ausgezeichnete Spürnase.\.^";
+				}
+				else {
+					s="\Er ist unser Jagdhund und hat eine
+						ausgezeichnete Spürnase. Wo er jetzt wohl steckt?\^";
+				}
+				break;
+			case(pulver);
+				s="\Ein Pulver in einer Teedose? Nein, ich habe keine
+					Idee, wofür das gut sein soll.\^";
+				break;
+			case(buch);
+				s="\Ein Buch in einer fremden Sprache? Nein, Mr. Somerton.
+					Davon weiß ich nichts.\^";
+				break;
+			case(brief);
+				s="\Ein Brief von einem Lord Westcott? Zeigen Sie ihn mir
+					bitte einmal.\^";
+				break;
+			case(attentat);
+				s="\Den genauen Hergang kann Ihnen Rao schildern.\^";
+				break;
+			case(medaillon);
+				s="\Savitri besaß ein Medaillon mit einem Portrait Ganeshs.\^";
+				break;
+			case(westcott);
+				s="Lord Westcott, den Namen hat Ganesh ein paar Mal
+						erwähnt. Ich glaube, er kannte ihn aus einem der
+						Londoner Clubs.\^";
+				break;
+			default;
+				s="Dazu fällt <dem npc> nichts ein.^";
+		}
+	}
+	
+	if (npc==rani) {
+		switch(cls) {
+			case(bilder);
+				s="Die Bilder in der Halle zeigen Savitri, die erste Ehefrau Bahadurs, und ihren Sohn Ganesh.^";
+				break;
+			case(tempel);
+				s="\Seit Bahadurs Vater den Tempel in der Stadt
+					errichten ließ, besucht niemand mehr den kleinen
+					Tempel im Garten.\^";
+				break;
+			case(medaillon);
+				s="\Das Medaillon gehörte Savitri. Es zeigt eine Fotografie des
+					jungen Ganesh. Wir bewahren Savitris Schmuck in ihren
+					Räumen, die wir nicht verändern.\^";
+				break;
+			case(ganesh);
+				s="\Er hat den Tod seiner Mutter nicht überwunden. Nach meiner
+					Hochzeit mit Bahadur kam Ganesh nur selten nach Jashpur.
+					Ich mochte ihn, aber er zog sich oft zurück in den Kreis
+					seiner englischen Freunde.\^";
+				break;
+			case(mahout);
+				s="\Der Mahout? Er führt den Staatselefanten schon lange.\^";
+				break;
+			case(hewitt);
+				s="\Mr. Hewitt vertritt die Regierung am Hof seit vier Jahren.\^";
+				break;
+			case(biswan);
+				s="\Die Familie von Mr. Singh diente bereits Bahadurs
+					Großvater. An seiner Loyalität kann kein Zweifel bestehen.\^";
+				break;
+			case(raja);
+				s="\Ich lernte Bahadur durch meine Schwester kennen, die
+					mit einem Bruder Savitris verheiratet ist.\^";
+				break;
+			case(savitri);
+				s="\Ich kannte Savitri vor ihrem Tod, sah sie aber nur selten.
+					Meine Schwester ist mit einem ihrer Brüder verheiratet.\^";
+				break;
+			case(rao);
+				s="\Ich fürchte um das Leben meines Sohnes. Bitte finden Sie
+					heraus, wer ihn töten wollte.\^";
+				break;
+			case(julia);
+				s="\Mrs. Sedlays bereitet Rao seit einem Jahr auf ein Internat
+					in England vor.^";
+				break;
+			case(babur);
+				if (babur.room()==pc.room()) {
+					s="<~der npc> streichelt Babur. \Er ist unser Jagdhund und
+						hat eine ausgezeichnete Spürnase.\.^";
+				}
+				else {
+					s="\Er ist unser Jagdhund und hat eine
+						ausgezeichnete Spürnase. Wo er jetzt wohl steckt?\^";
+				}
+				break;
+			case(pulver);
+				s="\Ein Pulver in einer Teedose? Nein, ich habe keine
+					Idee, wofür das gut sein soll.\^";
+				break;
+			case(buch);
+				s="\Ein Buch in einer fremden Sprache? Nein, Mr. Somerton.
+					Davon weiß ich nichts.\^";
+				break;
+			case(brief);
+				s="\Ein Brief von einem Lord Westcott? Zeigen Sie ihn mir
+					bitte einmal.\^";
+				break;
+			case(attentat);
+				s="\Den genauen Hergang kann Ihnen Rao schildern.\^";
+				break;
+			case(tiger);
+				s="\Sakira war unser Palasttiger. Jemand hat ihn aus seinem
+					Käfig befreit, um Rao anzugreifen.\^";
+				break;
+			default;
+				s="Dazu fällt <dem npc> nichts ein.^";
+		}
+	}
+	
+	if (npc==rao) {
+		switch(cls) {
+			case(bilder);
+				s="Die Bilder in der Halle zeigen Savitri, die erste Ehefrau meines Vaters, und ihren Sohn Ganesh.^";
+				break;
+			case(tiger);
+				s="\Sakira war unser Palasttiger. Jemand hat seinen Käfig
+					aufgebrochen und ihn zu mir geführt.\^";
+				break;
+			case(ganesh);
+				s="\Ganesh war fünfzehn Jahre älter als ich. Er war zwar mein
+					Halbbruder, aber er war selten in Jashpur und begegnete
+					mir oft wie einem Fremden.\^";
+				break;
+			case(mahout);
+				s="\Der Mahout? Er führt den Staatselefanten schon lange.\^";
+				break;
+			case(hewitt);
+				s="\Mr. Hewitt vertritt die Regierung am Hof seit vier Jahren.\^";
+				break;
+			case(biswan);
+				s="\Mr. Singh würde alles tun, um mich zu schützen.\^";
+				break;
+			case(raja);
+				s="\Sie kennen doch meinen Vater, den Raja von Jashpur.\^";
+				break;
+			case(savitri);
+				s="\Sie ist vor meiner Geburt gestorben.\^";
+				break;
+			case(rani);
+				s="\Sie kennen doch meine Mutter, die Rani von Jashpur.\^";
+				break;
+			case(julia);
+				s="\Ich hoffe, es gibt im Internat auch so gute Lehrerinnen wie
+					Mrs. Sedlay.\^";
+				break;
+			case(babur);
+				if (babur.room()==pc.room()) {
+					s="<~der npc> streichelt Babur. \Er ist unser Jagdhund und
+						hat eine ausgezeichnete Spürnase.\^";
+				}
+				else {
+					s="\Er ist unser Jagdhund des hat eine
+						ausgezeichnete Spürnase. Wo er jetzt wohl steckt?\^";
+				}
+				break;
+			case(pulver);
+				s="\Ein Pulver in einer Teedose? Nein, ich habe keine
+					Idee, wofür das gut sein soll.\^";
+				break;
+			case(buch);
+				s="\Ein Buch in einer fremden Sprache? Nein, Mr. Somerton.
+					Davon weiß ich nichts.\^";
+				break;
+			case(brief);
+				s="\Ein Brief von einem Lord Westcott? Zeigen Sie ihn mir
+					bitte einmal.\^";
+				break;
+			case(attentat);
+				s=rao.erzaehlung;
+				break;
+			default;
+				s="Dazu fällt <dem npc> nichts ein.^";
+		}
+	}
+	
+	if (npc==julia) {
+		switch(cls) {
+			case(bilder);
+				s="Die Bilder in der Halle zeigen Savitri, die erste Ehefrau des Rajas, und ihren Sohn Ganesh.^";
+				break;
+			case(ganesh);
+				s="\Ich habe ihn in seinen letzten Monaten hier kennen
+					gelernt. Ich glaube, er fühlte sich in Jashpur fremd.\^";
+				break;
+			case(mahout);
+				s="\Der Mahout? Er führt den Staatselefanten schon lange.\^";
+				break;
+			case(hewitt);
+				s="\Mr. Hewitt vertritt die Regierung am Hof seit vier Jahren.\^";
+				break;
+			case(biswan);
+				s="\Mr. Singh würde alles tun, um mich zu schützen.\^";
+				break;
+			case(raja);
+				s="\Sie kennen doch meinen Vater, den Raja von Jashpur.\^";
+				break;
+			case(savitri);
+				s="\Sie ist vor meiner Geburt gestorben.\^";
+				break;
+			case(rani);
+				s="\Sie kennen doch meine Mutter, die Rani von Jashpur.\^";
+				break;
+			case(rao);
+				s="\Er ist ein sehr guter Schüler und wird im Internat viel
+					Erfolg haben.\^";
+				break;
+			case(babur);
+				if (babur.room()==pc.room()) {
+					s="<~der npc> streichelt Babur. \Er ist der Hund des Rajas
+						und	hat eine ausgezeichnete Spürnase.\^";
+				}
+				else {
+					s="\Er ist unser Jagdhund des hat eine
+						ausgezeichnete Spürnase. Wo er jetzt wohl steckt?\^";
+				}
+				break;
+			case(pulver);
+				s="\Ein Pulver in einer Teedose? Nein, ich habe keine
+					Idee, wofür das gut sein soll.\^";
+				break;
+			case(buch);
+				s="\Ein Buch in einer fremden Sprache? Nein, Mr. Somerton.
+					Davon weiß ich nichts.\^";
+				break;
+			case(brief);
+				s="\Ein Brief von einem Lord Westcott? Zeigen Sie ihn mir
+					bitte einmal.\^";
+				break;
+			case(attentat);
+				s="\Den genauen Hergang kann Ihnen Rao schildern.\^";
+				break;
+			default;
+				s="Dazu fällt <dem npc> nichts ein.^";
+		}
+	}
+		
+	if (npc==babur) {
+		s="Babur bellt und wedelt mit dem Schwanz. Ob das heißt, daß er dich verstanden hat?^";
+	}
+		
+	if (npc==mahout) {
+		if (bahnhof.has(west) || pc.location()!=bahnhof) {
+			switch(cls) {
+				case(elefant);
+					s="\Er ist der größte Elefant in Jashpur, Sahib.\^";
+					break;
+				default;
+					s="Dazu fällt <dem npc> nichts ein.^";
+			}
+		}
+		else {
+			write("Dafür mußt du etwas näher an den Elefanten im Westen herantreten.^");
+		}
+	}
+	
+	if (npc==ganesh) {
+		s="Die Sprache, die der Widergänger versteht, beherrschst
+			du nicht.^";
+	}
+	
+	return(s);
+}
+
+string show(object npc, object cls) {
+	string s;
+	object x=cls.location();
+	if (cls.in(pc) || (x.in(pc))) {
+		if (npc==ganesh) {
+			s="<Der cls> interessiert deinen Gegner nicht.^";
+		}
+		
+		if (npc==mahout) {
+			s="Dazu fällt <dem npc> nichts ein.^";
+		}
+		
+		if (npc==hewitt || npc==julia) {
+			switch(cls) {
+				case(buch);
+					s=talk(npc, cls);
+					break;
+				case(zeitung);
+					s="<Der npc> blättert in der Zeitung und bleibt an
+						dem Artikel über den Parisbesuch des Maharajas
+						von Mysore hängen. Ihr plaudert ein wenig
+						über eure eigenen, Jahre zurückliegenden Reisen
+						nach Paris.^";
+					break;
+				case(brief);
+					s="<Der npc> liest den Brief, schüttelt den Kopf und gibt
+						ihn dir wieder. \Sie nehmen hoffentlich kein Wort davon
+						ernst.\^";
+					break;
+				case(pulver);
+					s="<Der npc> untersucht die Dose und gibt sie dir wieder. 
+						\Wenn Sie das von einem Fakir haben, ist es sicher ein
+						Rauschmittel wie Opium. Seien Sie vorsichtig damit.\^";
+					break;
+				default;
+					s="Dazu fällt <dem npc> nichts ein.^";
+			}				
+		}
+		
+		if (npc==biswan || npc==raja || npc==rani || npc==sadhu) {
+			switch(cls) {
+				case(buch);
+					s="<Der npc> blättert in dem Buch und gibt es dir dann
+						wieder. \Mit so etwas hat sich Ganesh beschäftigt?
+						Das wußten wir nicht.\^";
+					break;
+				case(brief);
+					if (npc==biswan) {
+					s="<Der npc> liest den Brief und sagt: \Einen Widergänger?
+						Ich dachte, an so etwas glaubt in Europa niemand.
+						Aber Lord Westcott, den Namen hat Ganesh ein paar Mal
+						erwähnt. Ich glaube, er kannte ihn aus einem der
+						Londoner Clubs.\^";
+					}
+					if (npc==raja) {
+						s="<Der npc> liest den Brief und sagt: \Ich wußte,
+							daß Ganesh eine Abneigung gegen Shirmala und Rao
+							hegte. Aber daß er glaubte, Shirmala wolle ihn
+							töten? Nein, das konnten wir nicht wissen.\^";
+					}
+					if (npc==rani) {
+						s="<Der npc> liest den Brief und sagt: \Ganesh glaubte,
+							ich wollte ihn töten? Haben ihm das seine
+							englischen Freunde eingeredet? Ärzte aus Kalkutta
+							waren hier, um ihm zu helfen. Aber er wollte sich
+							nicht helfen lassen. Er bestand auf Aderlaß, obwohl
+							die Ärzte davon	abrieten.\^";
+					}
+					break;
+				case(pulver);
+					s=talk(npc, cls);
+					break;
+				case(medaillon);
+					s=talk(npc, cls);
+					break;
+				default;
+					s=(npc!=sadhu) ? "Dazu fällt <dem npc> nichts ein.^" : 
+						"Dazu fällt dem Fakir nichts ein.^";
+			}				
+		}
+		
+		if (npc==rao) {
+			switch(cls) {
+				case(buch);
+				case(brief);
+					s="\Das ist Magie, nicht wahr Mr. Somerton? Ja, ich glaube,
+						Ganesh konnte sich für Zauberei begeistern.\^";
+					break;
+				case(pulver);
+					if (!pulver.has(open)) {
+						s="Rao nimmt die Dose und öffnet sie. Er ";
+					}
+					else {
+						s="Rao ";
+					}
+					s+="steckt einen Finger in die Dose und probiert
+							von dem Pulver. Mit sichtbarem Ekel gibt er dir
+							die Dose zurück.^";
+					break;
+				case(medaillon);
+					s="\Das ist der Junge aus dem Garten! Er kam ans Ufer, kurz
+						bevor Sakira angriff. Ich bin mir ganz sicher.\ Nach einer Pause:
+						\Er hat etwas Ähnlichkeit mit Ganesh, aber er ist viel jünger.\^";
+					break;
+				default;
+					s="Dazu fällt <dem npc> nichts ein.^";
+			}				
+		}
+		
+		
+	}
+	else {
+		s="Dafür solltest du <den cls> auch bei dir haben.^";
+	}
+	return(s);
+}
+
+// ===========================================
+//	Basisklasse fuer NPC-Kommunikation
+// ===========================================
+
+class abstract NPC:stdcreature {
+
+	object showIn[MAX_CONVERSATION];
+	string showOut[MAX_CONVERSATION];
+	string stdShow = "Dazu fällt <dem this> nichts ein.^";
+	string refuse = "Du kannst <dem this> keine Befehle geben.^";
+	int commands[MAX_COMMANDS];
+	
+	int onAction(int action) {
+		object x;
+		int ok;
+		
+		switch(action) {
+			
+			case(A_KISS);
+				write("Du möchtest deine Karriere im Polizeidienst nicht ruinieren.^");
+				return(1);
+			
+			case(A_ASK); 
+			case(A_TELL);
+				if (strlen(quote)==0) {
+					fetch(x, x.issecond() && x!=temp2, 1) {
+						write(talk(this, x));
+					}
+				}
+				else {
+					write("Gebe das Gesprächsthema bitte ohne Anführungszeichen
+						an. Es sollte ein bekanntes Objekt sein: 
+						\Rede mit dem Jungen über den Fakir\,
+						\Erzähle dem Jungen von der Zeitung\ oder
+						\Frage den Jungen nach einer Zeitung\.^");
+				}
+				halt(2);
+				return(1);
+				
+			case(A_SHOW);
+			case(A_GIVE);
+				object p;
+				fetch(x, x.issecond(), 0) {
+					if (!x.has(living)) {
+						ok=1;
+						write(show(this, x));
+						if (action==A_GIVE && this!=ganesh) {
+							write("^<Der this> gibt dir <den x> wieder.^");
+						}
+					}
+				}
+				if (!ok) {
+					fetch(x, x.isfirst(), 0) {
+						if (!x.has(living)) {
+							ok=1;
+							write(show(this, x));
+							if (action==A_GIVE && this!=ganesh) {
+								write("^<Der this> gibt dir <den x> wieder.^");
+							}
+						}
+					}
+					if (!ok) {
+						write("Das macht keinen Sinn^");
+					}
+				}
+				halt(1);
+				return(1);
+			default; 
+	     		return(super.onAction(action));  
+ 		}
+	} 
+	
+	int onOrder(int action) {
+    	int result=1, i;
+    	
+    	if (action == A_TELL) {
+    		return(onAction(A_TELL));
+    	}
+    	
+    	if (action == A_ASK) {
+    		return(onAction(A_ASK));
+    	}
+    	
+	    for (i=0; i<MAX_COMMANDS; i++) {
+	    	if (action==commands[i]) {
+	   			result=0;
+	   		}
+	   	}
+		if (result==1) {
+			write(refuse);
+		}
+		return(result);
+		
+  	}
+	
+	
+}
+
+class Item:stditem {
+	with(hidden, detail);
+	
+	int onAction(int action) {
+		write("<Der this spielt spielen> hier keine besondere Rolle.^");
+		return(1);
+	}
+}
+
+// =================
+//	SPIELER
+// =================
+
+class pc:stdcreature {
+	setShort("$John Somerton, $John, $Somerton, $mich, $dich");
+	setLong("Dein Name ist John Somerton. Vor sieben Jahren begann dein
+		Polizeidienst in Aberdeen. Die Aufklärung des Mordes an Lord
+		MacFarlane, über den die Presse wochenlang berichtete, brachte dir
+		die Beförderung zum Chefinspektor. Ohne Zögern hast du vor zwei Monaten
+		die Gelegenheit einer Versetzung nach Kalkutta wahrgenommen. In der
+		Hauptstadt Britisch-Indiens arbeitete bereits dein Vater als Beamter,
+		bevor deine Eltern dich mit vier Jahren wieder mit nach Aberdeen nahmen.^");
+	with(detail);
+		
+	int sitting=0;
+	int read=0;
+		
+	int onAction(int action) {
+		switch(action) {
+			
+			case(A_HELP);
+				write("<b>Ein Fall in Jashpur</b> ist mein Beitrag zum textfire Grand Prix 2010. 
+					Erfahrene Spieler werden den Fall schnell gelöst haben. Wer mit Adventurespielen
+					weniger geübt ist, kommt mit den wichtigsten Kommandos über die ersten Hürden
+					(Abkürzungen in Klammern):^^");
+				write("Die Himmelsrichtungen Norden (n), Süden (s) usw. dienen der Fortbewegung,
+					hinzu kommen noch Hoch (h) und Runter (r) für die Bewegung nach oben und unten.^^
+					Inventar (i): eine Liste der Dinge, die der Spieler bei sich trägt.^^
+					Untersuche Objekt (u Objekt, x Objekt): Gibt die Beschreibung eines im Spiel genannten Objekts aus.^^
+					Nehme Objekt: Läßt den Spieler ein Objekt aufnehmen.^^
+					Lege Objekt ab: Läßt den Spieler ein Objekt ablegen.^^
+					Zeige/Gebe der Person das Objekt: Zeigt oder gibt einer anderen Person ein Objekt.^^
+					Frage Person nach Objekt: Entlockt einer anderen Person Informationen über ein Objekt.^^
+					Warte (z): Manchmal genügt es, auf ein Ereignis zu warten.^^");
+				write("Danken möchte ich noch meinen Betatestern rcpilot und Ernst Paunzen. Für verbleibende Probleme bin ich natürlich allein verantwortlich.^^");
+				write("Weitere Spiele und Informationen zur Programmierung von Adventurespielen finden sich auf oliver-berse.de.
+		          	Für Fragen und Kommentare zum Spiel bin ich unter mail@oliver-berse.de zu erreichen.^");
+				return(1);
+			
+			case(A_TELL);
+				write("Gebe bitte an, wen du anreden möchtest: Fakir,
+					\Stichwort\. Oder: Frage Fakir nach \Stichwort\.^");
+				return(1);
+				
+			case(A_SMELL);
+				if (room()==kammer) {
+					write("Ein bitterer Geruch geht von dem Schleim aus.^");
+				}
+				else {
+					write("Du kannst hier nichts Ungewöhnliches riechen.^");
+				}
+				return(1);
+				
+			case(A_SIT);
+				if (!sitting) {
+					if (room()==garten && bank.issecond()) {
+						bank.onAction(A_SIT);
+					}
+					if (room()==garten && baum.issecond()) {
+						baum.onAction(A_SIT);
+					}
+					if (room()==vorTempel && baum2.issecond()) {
+						halt(1);
+						return(baum2.onAction(A_CLIMBUP));
+					}
+					if (elefant.issecond() || sitze.issecond()) {
+						elefant.onAction(A_SIT);
+					}	
+				}
+				else {
+					if (bank.issecond()) {
+						halt(1);
+						return(bank.onAction(A_SIT));
+					}
+					if (baum.issecond()) {
+						halt(1);
+						return(baum.onAction(A_SIT));
+					}
+					write("Du sitzt bereits.^");
+				}
+				if (!sitting) {
+					write("Hier möchtet du dich nicht setzen.^");
+				}
+				halt(1);
+				return(1);
+			
+			case(A_CLIMBNIL);
+				write("Gebe bitte noch ein Objekt an: \Kletter auf ...\ oder
+					\Steige von ...\.^");
+				return(1);
+				
+			case(A_SMELL);
+				if (room()!=kammer) {
+					write("Du riechst nichts Besonderes.^");
+				}
+				else {
+					write("In der Kammer liegt der bittere Geruch des Schleims.^");
+				}
+				return(1);
+				
+			case(A_STANDUP);
+			case(A_CLIMBDOWN);
+				if (sitting || location().has(supporter)) {
+					if (location()!=elefant) {
+						sitting=0;
+						write("Du stehst jetzt wieder auf deinen Beinen.^");
+						moveto(room());
+					}
+					else {
+						write("Warte besser, bis der Elefant den Palast erreicht hat.^");
+					}
+				}
+				else {
+					if (room()!=tempel) {
+						write("Du sitzt doch gar nicht.^");	
+					}
+					else {
+						tempel.goto(D_DOWN, actor);
+					}
+				}
+				return(1);
+				break;
+			
+			case(A_WAIT); 
+				if (room()==bahnhof && !sadhu.has(first)) {
+					return(sadhu.onAction(A_PERFORM));
+				}
+				return(super.onAction(action));
+			
+			case(A_ENTER);
+				if (location()==bahnhof) {
+					write("Möchtest du in die Bahnhofshalle oder auf den
+						Elefanten? Gebe bitte \Norden\ oder \Steige auf den Elefanten\ ein.^");
+					return(1);
+				}
+				if (location()==hof || location()==vorTempel) {
+					action=D_NORTH;
+				}
+				return(super.onAction(action));
+				
+			case(A_EXIT);
+				if (location()==elefant) {
+					write("Warte besser, bis der Elefant den Palast erreicht hat.^");
+					return(1);
+				}
+				if (location()==halle) {
+					action=D_SOUTH;
+				}
+				if (location()==raumMutter || location()==tempel) {
+					action=D_SOUTH;
+				}
+				if (location()==raumSohn) {
+					action=D_NORTH;
+				}
+				if (location()==teezimmer) {
+					action=D_WEST;
+				}
+				return(super.onAction(action));
+				
+			case(D_WEST);
+			case(D_NORTHEAST);
+				if (location()==baum) {
+					sitting=0;
+					moveto(garten);
+					write("(Du kletterst erst vom Baum.)^");
+				}
+				if (location()==bank) {
+					sitting=0;
+					moveto(garten);
+					write("(Du stehst erst auf.)^");
+				}
+				
+			case(D_DOWN);
+				if (location()==baum) {
+					sitting=0;
+					moveto(garten);
+					write("Du kletterst vom Baum.^");
+					return(1);
+				}
+				if (location()==bank) {
+					sitting=0;
+					moveto(garten);
+					write("Du stehst auf.^");
+					return(1);
+				}
+			
+			default; 
+	     		if (action<10) {
+	     			if (location()==elefant) {
+	     				write("Um den Weg zum Palast mußt du dir keine Gedanken machen.^");
+	     				return(1);
+	     			}
+	     			if (action==D_UP && location()==garten) {
+	     				write("Um auf die Bank oder den Baum zu gelangen,
+	     					tippe \Kletter auf ...\ oder \Setze dich auf ...\.^");
+	     				return(1);
+	     			}
+	     			if (action==D_UP && location()==vorTempel) {
+	     				return(baum2.onAction(A_CLIMBUP));
+	     			}
+	     		} 
+	     		return(super.onAction(action));
+ 		}
+	} 
+	
+}
+
+class anzug:stditem {
+	setShort("+Anzug, weiß* Anzug");
+	setLong("Ein Schneider in Kalkutta hat dir deinen weißen Anzug aus dünner
+		Baumwolle für den Alltag unter der indischen Sonne gefertigt.^");
+	with(takeable, worn);
+	moveto(pc);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_DISROBE);
+				write("Egal wie warm es ist, in Gesellschaft behältst
+					du deinen Anzug an.^");
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class helm:stditem {
+	setShort("+Tropenhelm,+Helm");
+	setLong("Der Tropenhelm ist das Erkennungszeichen der Europäer in den
+		Tropen. Gefertigt aus der indischen Sola-Pflanze und mit einem 
+		Baumwolltuch bespannt, schützt er vor direkter Sonnenstrahlung und sorgt
+		mit mehreren Luftlöchern für einen kühlen Kopf.^");
+	with(takeable, worn, wearable);
+	moveto(pc);
+	
+	void init() {
+		robe = "aufgesetzt";
+		disrobe = "abgesetzt";
+	}
+}
+
+class notizbuch:stditem {
+	setShort("Notizbuch, Buch");
+	with(takeable);
+	moveto(pc);
+	
+	int onAction(int action) {
+		switch(action) {
+			
+			case(A_EXAMINE);
+				write("In dem schmalen Notizbuch hast du dir die in Kalkutta bekannten Informationen über den Fürstenstaat Jashpur notiert.^");
+				return(1);
+			break;
+			
+			case(A_READ);
+				write("Der nur 1000 Quadratmeilen kleine Staat liegt an der
+					Südgrenze Bengalens und wird seit 1835 von der Familie
+					des Raja Bahadur Varma regiert. Vertreter der Regierung
+					am Hof ist ein Mr. Hewitt.^^
+					Vor drei Tagen entging der zehnjährige Sohn des Rajas,
+					Rao Varma, nur knapp einem Attentat. Der genaue
+					Tathergang ist nicht bekannt. Die Rede ist aber von
+					einem Tigerangriff.^");
+				return(1);
+			break;
+			
+			default; 
+	     		return(super.onAction(action));  
+		}
+	}
+}
+
+// ============================
+//	Versteck-Ort fuer verschiedene Objekte
+// ============================
+
+
+class versteck:stdroom {
+}
+
+// ============================
+//	BAHNHOF
+// ============================
+
+class bahnhof:stdroom {
+	setShort("Platz vor der Bahnhofshalle, +Platz, -Bahnhofshalle, -Halle, +Bahnhof");
+	with(linefeed, first);
+	
+	void description() {
+		string s = "Reisende betreten im Norden die Bahnhofshalle oder nutzen
+			die am Rand dieses gepflasterten Platzes wartenden Rikschas und
+			Pferdekutschen, um ihre Ziele in Jashpur zu erreichen.^^
+			Im Westen steht ein Elefant. Die grün-gelben Tücher, die über
+			die Flanken des Tieres fallen, zeigen die Staatsfarben
+			Jashpurs. Die Sitze auf dem Rücken des Tieres sind leer.^^
+			Zuschauer stehen im Halbkreis neben dem Tor der
+			Bahnhofshalle und beobachten einen am Boden sitzenden Fakir.^";
+		
+		if (verkaeufer.room()==bahnhof) {
+			s+="^Ein Junge läuft über den Platz und verkauft Zeitungen.^";
+		}
+		
+		setLong(s);
+		super.description(); 
+	}
+	
+	void goto(int dir, object x) {
+		
+		switch(dir) {
+			
+			case(D_NORTH);
+				write("Du bist doch gerade erst aus dem Bahnhof gekommen.^");
+				break;
+				
+			case(D_WEST);
+				if (!has(west)) {
+					with(west);
+					if (has(first)) {
+						with(~first);
+						hewitt.begruessung();
+					}
+					else {
+						write("Du näherst dich wieder dem Elefanten.^");
+					}
+				}
+				else {
+					write("Fast wärst du an dem Elefanten vorbeigelaufen,
+						der hier auf dich wartet.^");
+				}
+				break;
+				
+			case(D_UP);
+				if (has(west)) {
+					elefant.onAction(A_CLIMBUP);
+					break;
+				}
+				
+			case(D_EAST);
+				if (has(west)) {
+					with(~west);
+					write("Du entfernst dich wieder von dem Elefanten.^");
+				}
+				
+			default;
+				if (dir!=D_UP && dir!=D_DOWN) {
+					write("Zum Palast des Rajas möchtest du nicht mit einer Rikscha
+						oder Pferdekutsche reisen.^");
+				}
+				else {
+					write(noway);
+				}
+		}
+		
+	}
+}
+
+// ============================
+//	HOF VOR PALAST
+// ============================
+
+class palast:stditem {
+	setShort("+Palast, &rot* Sandsteinmauern, -Treppe");
+	setLong("Im Norden gelangst du über eine breite Treppe in den Palast
+		des Rajas. Der Palast ist aus rotem Sandstein erbaut, befindet sich
+		in einem gepflegten Zustand und gehört zu den kleineren Palästen
+		Indiens.^");
+	with(hidden,detail);
+	moveto(hof);
+}
+
+class hof:stdroom {
+	setShort("+Vorhof des Palastes");
+	setLong("Der gepflasterte Hof liegt zwischen dem Palast im Norden und
+		dem Garten im Osten. Vor dem Tor im Süden beginnt die Straße
+		nach Jashpur.^");
+	with(linefeed);
+		
+	void init() {
+		addExit(D_EAST, garten, hof2garten);
+		addExit(D_NORTH, halle, hof2halle);
+	}
+	
+	void goto(int dir, object x) {
+		if (x==pc) {
+			int go = 1;
+			if (dir==D_EAST && !halle.has(visited)) {
+				go=0;
+				write("\Lassen Sie mich Ihnen bitte erst den Palast zeigen.
+						In den Garten kommen wir nachher noch\, sagt Mr. Hewitt.^");
+			}
+			if (dir==D_SOUTH) {
+					go=0;
+					write("Das schwere Eisentor ist abgeschlossen. Außerdem
+						möchtest Du nicht vor deinem Fall davonlaufen.^");
+				} 
+			if (go) {
+				super.goto(dir,x); 
+			}
+		}
+	} 	
+}
+
+class hof2garten:stdexit {
+}
+
+class hof2halle:stdexit {
+}
+
+class halle2korridor:stdexit {
+}
+
+class korridor2Mutter:stdexit {
+	setShort("-nördlich* Tür, &Türen");
+	with(hidden, openable, closeable);
+}
+
+class korridor2Sohn:stdexit {
+	setShort("-südlich* Tür, &Türen");
+	with(hidden, openable, closeable);
+}
+
+class garten2tempel:stdexit {
+}
+
+// ============================
+//	TEMPEL
+// ============================
+
+class tempel2vorTempel:stdexit {
+}
+
+class tempel2kammer:stdexit {
+	setShort("Loch im Boden, Loch, &Metallsprossen, -Leiter");
+	setLong("Das Loch mit den Metallsprossen verbindet den Tempel mit einem tiefer gelegenen Raum.^");
+	with(hidden, detail);
+		
+	int onAction(int action) {
+		switch(action) {
+			case(A_CLOSE);
+				boden.onAction(A_MOVE); 
+				return(1); 
+     		default; 
+				return(super.onAction(action)); 
+		}
+	}
+}
+
+class tempel:stdroom {
+	setShort("+Tempel");
+	with(linefeed);
+	
+	void init() {
+		addExit(D_SOUTH, vorTempel, tempel2vorTempel);
+		addExit(D_DOWN, kammer, tempel2kammer);
+	}
+	
+	void description() {
+		string s="Durch den Eingang im Süden und einige Risse in den Mauern
+				fällt nur schwaches Licht in den Innenraum. Reliefs an den Wänden
+				erzählen Geschichten der Hindu-Mythologie. Staub bedeckt die
+				steinernen Bodenfliesen.^";
+		if (boden.has(open)) {
+			s+="^Eine der Bodenfliesen ist zur Seite gerückt und gibt den Weg
+				in einen tiefer gelegenen Raum frei.^";
+			if (babur.in(tempel) && babur.sniffing==2) {
+				s+="^Babur ist hier und wedelt aufgeregt mit dem Schwanz.^";
+			}
+		}
+		else {
+			if (babur.in(tempel) && babur.sniffing==2) {
+				s+="^Babur schnüffelt aufgeregt an einer der Fliesen.^";
+			} 
+		}
+		setLong(s);
+		super.description();
+	}
+	
+	void goto(int dir, object x) {
+		switch(dir) {
+			
+			case(D_DOWN);
+				if (boden.has(open)) {
+					write("Du steigst an der Leiter durch das Loch.^^");
+					glas.setShort("Glas, Marmeladenglas");
+					kammer.setShort("Kammer, +schwarz* Schleim, &Fäden");
+					kammer.startDaemon();
+				}
+				else {
+					write(noway);
+					break;
+				}				
+			default;
+				super.goto(dir,x);
+		}
+		
+	}
+}
+
+// Dummy-Tempel: Um Tempel auf Elefanten zu untersuchen
+class temp2:stditem {
+	setShort("+Tempel");
+	moveto(versteck);
+	with(hidden, detail);
+	
+	int onAction(int action) {
+		write("Der Elefant ist bereits daran vorbeigeritten. Aber vielleicht wirst du noch einen anderen Tempel sehen.^");
+		return(1);
+	}
+}
+
+class strasse:stdroom {
+	setShort("-Straße, $Jashpur, Hotel, -Teeplantage, -Plantage, +Dschungel");
+	with(linefeed);
+	
+	void description() {
+		int n = name();
+		if (n>1) {
+			write("Der Elefant ist bereits daran vorbeigeritten.^");
+		} 
+		else {
+			if (elefant.step<2) {
+				setLong("Du reitest auf dem Elefanten durch die Straßen Jashpurs. Dein Ziel liegt außerhalb der Stadt.^");
+			}
+			else {
+				setLong("Die Hauptstadt Jashpurs liegt hinter Euch. Hier ist die Straße nicht mehr gepflastert und führt durch die Wildnis.^");
+			}
+			super.description();
+		}
+	}
+}
+
+class staub:Item {
+	setShort("+Staub");
+	with(hidden);
+	moveto(tempel);
+}
+
+class risse:Item {
+	setShort("&Mauern, &Risse");
+	with(hidden);
+	moveto(tempel);
+}
+
+class relief:stditem {
+	setShort("Relief, &Reliefs, &Riesen, &Menschen");
+	setLong("Du bist kein Experte für den Hinduismus und weißt nicht, was
+		die einzelnen Szenen darstellen. Du hast aber genug indische Kunst
+		gesehen, um zu erkennen, daß eines der kleineren Reliefs eher in Europa
+		entstand und hier nachträglich eingefügt wurde. Die Darstellung
+		nackter, vor gehörnten Riesen kniender Menschen wäre aber auch in Europa
+		ungewöhnlich.^");
+	with(hidden);
+	moveto(tempel);
+}
+
+class boden:stditem {
+	setShort("+Boden, &Bodenfliesen, -&Bodenfliese, &Fliesen, -Fliese,
+		&Steinfliesen, -Steinfliese, &Platten, -Platte");
+	with(hidden, detail);
+	moveto(bahnhof);
+	
+	void init() {
+		startDaemon();
+	}
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_LOOK);
+			case(A_EXAMINE);
+				if (room()==tempel) {
+					if (!has(open)) {
+						s="Große, rechteckige Steinfliesen bedecken den Boden.";
+						if (babur.in(tempel) && babur.sniffing==2) {
+							s+=" Babur schnüffelt aufgeregt an einer der Fliesen.";
+						} 
+						write(s+"^");
+					}
+					else {
+						write("Eine der Bodenfliesen ist zur Seite geschoben. Sie
+							verbarg ein Loch zu einem tiefer gelegenen Raum.^");
+					}
+					return(1);
+				}
+				
+			case(A_MOVE);
+			case(A_TAKE);
+				if (room()==tempel) {	
+					if (babur.sniffing==2) {
+						if (!has(open)) {
+							write("Die Fliese, auf die Babur dich aufmerksam
+								gemacht hat, läßt sich mit den Fingern anheben
+								und zur Seite schieben. Sie verbarg ein Loch im Boden,
+								durch das der Boden eines wenige Meter tiefer
+								gelegenen Raums sichtbar ist. Metallsprossen sind
+								an einer Seite des Lochs an der Wand befestigt.^");
+							with(open);
+							tempel2kammer.moveto(tempel);
+							tempel2kammer.with(~detail);
+						}
+						else {
+							write("Du schiebst wieder eine Fliese über das Loch.^");
+							tempel2kammer.moveto(kammer);
+							tempel2kammer.with(detail);
+							with(~open);
+						}
+					}
+					else {
+						write("Du versucht einige Fliesen zu aufzunehmen, aber sie
+							scheinen alle sehr fest auf dem Boden zu liegen.^");
+					}
+					return(1);
+				}
+				
+			default; 
+	     		return(super.onAction(action));
+ 		}
+	}
+	
+	void daemon() {
+		this.moveto(pc.room());
+	}
+}
+
+void ende() {
+	write("^Mit dem Tod von Ganeshs Widergänger endet die Gefahr für die
+		Familie des Rajas. Aber du ahnst, daß weit entfernt von Jashpur die Macht,
+		die dieses Wesen schuf, weiterwirkt.^");
+	quit;
+}
+
+class kammer:stdroom {
+	setShort("-Kammer");
+	with(linefeed);
+	int first=1;
+	int n;
+	
+	int onAction(int action) {
+		switch(action) {		
+			case(A_EAT);
+				if (name()>0) {
+					write("Es sind keine Menschen, die sich von diesem Schleim ernähren.^");
+					return(1);
+				}
+			default;
+				return(super.onAction(action));
+		}
+	}
+		
+	void description() {
+		string s;
+		
+		if (!has(dampf)) {
+			s="Durch das Loch in der Decke fällt gerade genug Licht, um die 
+				niedrigen Wände dieser Kammer zu erkennen. Wände und Boden sind mit
+				einem dunklen Schleim überzogen, der an vielen Stellen lange Fäden
+				bildet. Ein bitterer Geruch liegt in der Luft.^";
+		}
+		else {
+			s="Durch das Loch in der Decke fällt gerade genug Licht, um die 
+				niedrigen Wände dieser Kammer zu erkennen. Das Pulver, das du
+				verstreut hast, läßt den Schleim in der Kammer schäumen und
+				dampfen.^";
+		}
+		setLong(s);
+		super.description();
+	}
+	
+	void goto(int dir, object x) {
+		switch(dir) {
+			
+			case(D_UP);
+				if (!pc.has(fighting)) {
+					write("Als du das Ende der Leiter erreichst und
+						aus dem Loch steigst, umklammern dich plötzlich kleine,
+						aber sehr starke Arme und reißen dich wieder runter.
+						Erst als du auf dem Boden der Kammer liegst, erkennst
+						du deinen Gegner: ");
+					if (!has(dampf)) {
+						write("der Junge, von dem Rao berichtet hat, hat dich
+							im Sturz losgelassen, stürzt sich aber sofort
+							wieder auf dich. Für ein Kind ist er viel zu
+							stark.^");
+						pc.with(fighting);
+						ganesh.setShort("$Ganesh, +Widergänger, +Gegner, +Junge, Kind");
+						ganesh.moveto(kammer);
+					}
+					else {
+						write("der Junge, von dem Rao berichtet hat, hat dich
+							im Sturz losgelassen und fiel auf eine der Stellen,
+							an denen das Pulver den Schleim auflöst. Schaum und
+							Dampf greifen auf den Widergänger des jungen Ganesh
+							über und verhindern seinen letzten Versuch, sich auf
+							dich zu stürzen. Furchtbare Schreie stößt er aus,
+							als der Schaum seinen Körper in eine unförmige Masse
+							verwandelt.^");
+						ende();
+					}
+				}
+				else {
+					write("Der Junge umklammert deine Beine und läßt dich
+						nicht entkommen.^");
+				}
+				break;
+								
+			default;
+				super.goto(dir,x);
+		}
+		
+	}	
+		
+	void daemon() {
+		if (first && babur.in(tempel)) {
+			write("^Im Tempel hörst du plötzlich Babur bellen. Das Bellen wird
+				schnell zu einem Winseln, um dann ganz zu verstummen.^");
+			first=0;
+		}
+		if (pc.has(fighting)) {
+			if (n==4) {
+				write("^Du verlierst das Bewußtsein unter den Schlägen des
+					Widergängers. Als du langsam wieder zu dir kommst,
+					liegst du noch immer in der Kammer. Mr. Biswan und
+					Mrs. Sedlay sind hier und helfen dir wieder auf die
+					Beine. Mr. Biswan trägt einen Revolver, neben der Leiter
+					liegt der tote Körper des jungen Ganesh.^");
+				ende();	
+			}
+			else {
+				if (n>0) {
+					write("^Mit unmenschlicher Wut schlägt der Widergänger
+						des jungen Ganesh auf dich ein. Du kannst
+						dich nicht mehr lange auf den Beinen halten.^");
+				}
+			}
+			n++;
+		}
+	}
+	
+}
+
+class tiger:Item {
+	setShort("$Sakira, +Tiger");
+	moveto(versteck);
+}
+
+class ganesh:NPC {
+	setShort("$Ganesh, +Widergänger, +Gegner");
+	setLong("Der von schwarzer Magie gezeugte Widergänger trägt den
+		Körper Ganeshs im Alter von etwa vier Jahren. Sein Körper ist
+		nackt und zeigt Flecken des dunklen Schleims.^");
+	moveto(versteck);
+	
+	void tot() {
+		write("^Als dein unmenschlicher Gegner mit dem Pulver
+			in Berührung kommt, greifen Schaum und Dampf auf
+			ihn über und verhindern seinen letzten Versuch, sich auf
+			dich zu stürzen. Furchtbare Schreie stößt der Widergänger
+			aus, als der Schaum seinen Körper in eine unförmige
+			Masse verwandelt.^");
+	}
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_KILL);
+				write("Aber wie?^");
+				return(1);
+			case(A_THROW);
+				if (pulver.isfirst()) {
+					if (!pulver.has(open)) {
+						write("(Du öffnest erst die Dose.)^");
+						pulver.with(open);
+					}
+					write("Du wirfst die Teedose mit dem Pulver auf deinen
+						Gegner.^");
+					this.tot();
+					ende();
+				}
+				else {
+					object x;
+					fetch(x, x.isfirst(),0) {
+						write("<Der x> beeindruckt deinen Gegner nicht.^");
+						x.moveto(kammer);
+						x.with(~hidden);
+					}
+				}
+				return(1);
+			default; 
+	     		return(super.onAction(action));
+ 		}
+	}
+}
+
+class vorTempel:stdroom {
+	setShort("+Garten, +Tempel, Dach");
+	setLong("Im Norden liegt der halb verfallene Tempel vor dir, an dessen
+		Neubau du auf der Hinreise vorbeigeritten bist. Auf seinem Dach wächst
+		ein Baum, dessen Luftwurzeln
+		in langer Zeit zwischen die Sandsteinblöcke der Mauern gedrungen sind.
+		Ein rechteckiger Durchgang führt in das Halbdunkel im Inneren. Hinter
+		dem Tempel geht der Garten in den Dschungel über. Im Südwesten liegt
+		das Seeufer.^");
+	with(linefeed);
+	
+	void init() {
+		addExit(D_SOUTHWEST, garten, garten2tempel);
+	}
+}
+
+class dschungel:Item {
+	setShort("+Dschungel");
+	with(hidden);
+	moveto(vorTempel);
+}
+
+class moos:Item {
+	setShort("Moos");
+	with(hidden);
+	moveto(vorTempel);
+}
+
+class mauern:Item {
+	setShort("&Mauern, &Sandsteinblöcke");
+	with(hidden);
+	moveto(vorTempel);
+}
+
+class baum2:stditem {
+	setShort("+Baum, -Luftwurzeln, -Wurzeln");
+	setLong("Der Baum wächst schon sehr lange auf dem Dach des Tempels.
+		Langsam aber sicher zerdrückt er mit seinen Wurzeln die Tempelmauern
+		unter sich.^");
+	with(container, hidden, open);
+	moveto(vorTempel);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_SIT);
+			case(A_CLIMBUP);
+				write("Deine Hände finden nicht genug Halt an den mit Moos
+					überwachsenen Mauern, um zu dem Baum hochzugelangen.^");
+				return(1);
+			default; 
+	     		return(super.onAction(action));
+ 		}
+	}
+	
+}
+
+// ============================
+//	GARTEN
+// ============================
+
+class garten:stdroom {
+	setShort("+Garten, Weg");
+	setLong("Um den See in der Mitte des Gartens führt ein Weg vom Palast
+		im Westen zu einem Tempel im Nordosten. Am Ufer des Sees stehen eine
+		Sitzbank, ein Baum und eine Laterne.^");
+	with(linefeed);
+	
+}
+
+class pgarten:stditem {
+	setShort("+Palastgarten, +Garten");
+	setLong("Ein ausgedehnter Garten liegt östlich des Palastes.^");
+	with(hidden,detail);
+	moveto(hof);
+}
+
+class voegel:Item {
+	setShort("&Kraniche");
+	with(hidden);
+	moveto(garten);
+}
+
+class see:stditem {
+	setShort("+See, Wasser");
+	setLong("Das klare Wasser ist still. Am gegenüberliegenden Ufer suchen
+		einige Kraniche nach Nahrung.^ ");
+	with(hidden);
+	moveto(garten);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_ENTER);
+			case(A_SWIM);
+				write("Obwohl du hier keine Krokodile siehst, kümmerst du
+					dich lieber um deinen Fall.^");
+				return(1);
+			case(A_DROPINTO);
+				object x;
+				fetch(x, x.isfirst(), 0) {
+					if (x!=pulver && x!=schluessel && x!=anzug) {
+						write("<Der x> versinkt im See.^");
+						x.moveto(versteck);
+					}
+					else {
+						write("<Den x> brauchst du noch.^");
+					}
+				}
+				return(1);
+			case(A_DROPALLINTO);
+				write("Besser nicht. Du weißt nicht, was du von deinen Dingen
+					noch brauchen kannst.^");
+				return(1);	
+			default; 
+	     		return(super.onAction(action));
+ 		}
+	}
+	
+}
+
+class bank:stditem {
+	setShort("-Parkbank, -Bank, -Sitzbank");
+	setLong("Es ist eine bequeme Sitzbank aus Holz und Eisen, wie sie auch
+		in jedem englischen Park stehen könnte.^");
+	with(container, hidden, open);
+	moveto(garten);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_SIT);
+				if (pc.in(baum)) {
+					write("(Du kletterst erst vom Baum.)^");
+				}
+				if (!pc.in(this)) {
+					write("Du sitzt jetzt auf der Bank.^");
+					pc.sitting=1;
+					pc.moveto(this);
+				}
+				else {
+					write("Du sitzt doch schon auf der Bank.^");
+				}
+				return(1);
+			default; 
+	     		return(super.onAction(action));
+ 		}
+	}
+	
+}
+
+class baum:stditem {
+	setShort("+Baum, +Pipalbaum, -Rinde, &Blätter");
+	setLong("Der Baum ist ein großer, breiter Pipalbaum. Seine Blätter
+		und seine Rinde werden als Heilmittel verwendet.^");
+	with(container, hidden, open);
+	moveto(garten);
+	
+	int onAction(int action) {
+		if (name()>1) {
+			write("Blätter und Rinde des Baums spielen hier keine weitere Rolle.^");
+			return(1);
+		}
+		switch(action) {
+			case(A_SIT);
+			case(A_CLIMBUP);
+				if (!pc.in(this)) {
+					if (pc.in(bank)) {
+						write("(Du stehst erst auf.)^");
+					}
+					write("Du kletterst auf den Baum.^");
+					pc.sitting=1;
+					pc.moveto(this);
+				}
+				else {
+					write("Du bist doch schon auf dem Baum.^");
+				}
+				return(1);
+				
+			default; 
+	     		return(super.onAction(action));
+ 		}
+	}
+	
+}
+
+class laterne:stditem {
+	setShort("-Laterne, -Kerze");
+	setLong("Die Kerze in der Laterne brennt gerade nicht. Es ist aber auch noch
+		hell genug.^");
+	with(hidden);
+	moveto(garten);
+}
+
+class zimmer:Item {
+	setShort("Zimmer, +Raum");
+	moveto(versteck);
+}
+
+// ============================
+//	RAUM STIEFMUTTER
+// ============================
+
+class raumMutter:stdroom {
+	setShort("Savitris Zimmer, Zimmer, +Raum");
+	with(linefeed);
+		
+	void description() {
+		string s = "Nichts deutet darauf hin, dass die Bewohnerin dieses Raumes
+			ihn seit elf Jahren nicht mehr betreten hat. Alles ist so
+			eingerichtet und gepflegt als könne die erste Frau des Rajas
+			jeden Moment zurückkehren. Im Süden kannst du den Raum verlassen.^";
+			
+		int n = objectsInside(tisch);
+		if (n>0) {
+			s += "^Auf einem Schreibtisch ";
+			s += (n>1) ? "liegen " : "liegt ";
+			s += strLongList(tisch, C_NOM) + "^"; 
+		}
+		else {
+			s += "^Ein Schreibtisch aus Holz und Elfenbein steht hier.^";
+		}
+		
+		setLong(s);
+		super.description();
+	}
+	
+	void init() {
+		addExit(D_SOUTH, korridor, korridor2Mutter);
+	}
+}
+
+class kaestchen:stditem {
+	setShort("Schmuckkästchen, Kästchen");
+	setLong("Edelsteine formen auf dem silbernen Kästchen den Namen seiner
+		Besitzerin.^");
+	with(takeable, container, openable, closeable, ~open, enterable);
+	moveto(tisch);
+	
+}
+
+class tisch:stditem {
+	setShort("+Schreibtisch, +Tisch");
+	setLong("Der Schreibtisch aus Holz und Elfenbein wird schon lange nicht mehr genutzt.^");
+	with(hidden, supporter);
+	moveto(raumMutter);
+	
+	void init() {
+		s_support = "liegt";
+		p_support = "liegen";
+	}
+}
+
+class medaillon:stditem {
+	setShort("Medaillon, -Fotografie, Foto");
+	with(takeable);
+	moveto(kaestchen);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+			case(A_LOOKON);
+				string s;
+				if (name()<1) {
+					s = "Das goldene Medaillon umfaßt die winzige Fotografie eines kleinen Kindes.^";
+				}
+				else {
+					s = "Wenn das Medaillon Savitri gehörte, wird die Fotografie ihren Sohn Ganesh zeigen.^";
+				}
+				setLong(s);
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+}
+
+// =======================
+//	Ganeshs Zimmer
+// =======================
+
+class raumSohn:stdroom {
+	setShort("Ganeshs Zimmer, Zimmer, +Raum");
+	setLong("Das Sonnenlicht dringt durch breite Fenster in das Zimmer
+		des verstorbenen Prinzen. An der Wand gegenüber den Fenstern reicht
+		ein Bücherschrank bis unter die hohe Decke. In der Mitte des Zimmers
+		liegt ein Tigerfell auf dem Boden. Im Norden kannst du den Raum verlassen.^");
+	with(linefeed);
+	
+	void init() {
+		addExit(D_NORTH, korridor, korridor2Sohn);
+	}
+	
+	void goto(int dir, object x) {
+		if (dir==D_NORTH) {
+			notizbuch.setShort("Notizbuch");
+			if (buch.in(versteck)) {
+				buecher.setShort("&Bücher, Buch, &Schriften, Werk, &Werke,
+				&poetisch* Bücher, &poetisch* Schriften, &poetisch* Werke,
+				&astrologisch* Bücher, &astrologisch* Schriften, &astrologisch* Werke");
+			}
+			else {
+				buecher.setShort("&Bücher, &Schriften, Werk, &Werke,
+				&poetisch* Bücher, &poetisch* Schriften, &poetisch* Werke,
+				&astrologisch* Bücher, &astrologisch* Schriften, &astrologisch* Werke");
+			}
+		}
+		super.goto(dir,x);
+	}
+}
+
+class tigerfell:stditem {
+	setShort("Tigerfell,Fell,+Tiger");
+	setLong("Ein Tigerfell ist die beliebteste Jagdtrophäe Indiens.
+			An diesem Fell ist noch der Kopf erhalten. Durch das
+			offene Maul kannst du die Zähne der Raubkatze sehen.^");
+	with(hidden);
+	moveto(raumSohn);
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_TAKE);
+				write("Du möchtest in dem Zimmer des toten Prinzen keine
+					Unordnung anrichten.^");
+				return(1);
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+}
+
+class tigermaul:stditem {
+	setShort("Tigermaul, Maul, +Kopf, +Tigerkopf, &Zähne");
+	with(hidden, container, open, detail);
+	moveto(raumSohn);
+	int first=1;
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				if (first) {
+					s="Vorsichtig greifst du in das Maul und entdeckst
+						direkt hinter den unteren Zähnen einen Schlüssel
+						(Du trägst jetzt einen Schlüssel).^";
+					schluessel.moveto(pc);
+					schluessel.with(~hidden);
+					first=0;
+				}
+				else {
+					s="In dem offenen Maul ist das mächtige Gebiß der Raubkatze
+						deutlich zu erkennen.^";
+				}
+				setLong(s);
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+}
+
+class schluessel:stditem {
+	setShort("+Schlüssel");
+	setLong("Es ist ein kleiner silberner Schlüssel.^");
+	with(hidden, takeable);
+	moveto(tigermaul);
+}
+
+class fenster:stditem {
+	setShort("Fenster, &Fenster");
+	setLong("Durch die Fenster blickst du auf den Palastgarten mit seinem
+		See und einem dahinter liegenden Tempel.^");
+	with(hidden);
+	moveto(raumSohn);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_LOOKTHROUGH);
+			case(A_LOOKINTO);
+				action=A_EXAMINE;
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+}
+
+class schrank:stditem {
+	setShort("+Bücherschrank, +Schrank");
+	with(hidden);
+	moveto(raumSohn);
+	int step=0;
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				s = "Ganesh muß ein belesener Prinz gewesen sein. Ein Blick
+					über die Reihen der Buchrücken zeigt religiöse und
+					poetische Werke in Sanskrit, Arabisch und Persisch. Aus
+					England stammen Schriften über indische und europäische
+					Geschichte. Darunter viel über die Frühgeschichte und
+					Religion der britischen Inseln, sowie alte astrologische
+					Werke.^";
+				if (schrank.step>1) {
+					s+="^In dem Schrank befindet sich eine ";
+					s+=schublade.zustand();
+					s+="e Schublade.^";
+				}
+				setLong(s);
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+	
+	
+}
+
+class buecher:stditem {
+	with(hidden, detail);
+	moveto(raumSohn);
+	
+	void lesen() {
+		if (schrank.step<2) {
+			if (buch.room()==raumSohn || notizbuch.room()==raumSohn) {
+				write("(Ich nehme an, du meinst eines der Werke im
+					Bücherschrank.)^");
+			}
+			string s="Du greifst eines der Bücher heraus";
+			if (schrank.step==0) {
+				s+=": Ein Werk über persische Grammatik, von einem Nassir Azad. Deine
+					Persischkenntnisse sind dafür zu schlecht. Du stellst das Buch
+					wieder zurück.^";
+			}
+			if (schrank.step==1) {
+				s+=", diesmal etwas Vertrautes: Das Ramaseeana, Sleemans
+					Bericht über die Verfolgung der mörderischen Thugs. Wie jeder
+					Polizeibeamte in Indien kennst du die Geschichten von den
+					fanatischen Verehrern der Göttin Kali und ihren Ritualmorden
+					tief im Dschungel. Aber die Thugs sind seit vierzig Jahren
+					Geschichte ... Du willst das Buch wieder zurückstellen und
+					entdeckst erst jetzt in der Lücke eine hinter den Büchern
+					verborgene Schublade. Sie hat ein Schlüsselloch und ist
+					verschlossen.^";
+				schublade.moveto(raumSohn);
+			}
+			write(s);
+			schrank.step++;
+		}
+		else {
+			write("Du mußt noch einen Fall aufklären. Ganeshs Bücher helfen
+				dabei nur begrenzt. (Wenn du das Buch aus der Schublade lesen möchtest,
+				tippe \Lese Buch\, dein Notizbuch liest du mit \Lese Notizbuch\.)^");
+		}
+	}
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				return(schrank.onAction(A_EXAMINE));
+			case(A_TAKE);
+			case(A_READ);
+				lesen();
+				return(1);
+			case(A_TAKEOUT);
+			case(A_TAKEFROM);
+			case(A_TAKEALLOUT);
+			case(A_TAKEALLFROM);
+				if (schrank.issecond()) {
+					lesen();
+					halt(1);
+					return(1);					
+				}
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+}
+
+class schublade:stditem {
+	setShort("-Schublade, Schlüsselloch");
+	setLong("Die Schublade ist in die Rückwand des Schranks eingelassen und
+		hat ein Schlüsselloch. Hinter den Büchern war sie gut versteckt.^");
+	with(hidden, openable, closeable, lockable, locked, container, detail);
+	moveto(versteck);
+	int first=1;
+	
+	void init() {
+		key = schluessel;
+	}
+	
+	string zustand() {
+		string s;
+		if (has(locked)) {
+			s="verschlossen";
+		}
+		else {
+			s=(has(open)) ? "offen" : "geschlossen";
+		}
+		return(s);
+	}
+	
+	int onAction(int action) {
+		if (action==A_DRAG) {
+			action=A_OPEN;
+		}
+		switch(action) {
+			case(A_LOCK);
+			case(A_OPEN);
+				if (action==A_LOCK && has(open)) {
+					write("Die Schublade läßt sich nur abschließen, wenn
+						sie geschlossen ist.^");
+					halt(1);
+					return(1);
+				}
+				if (action==A_OPEN) {
+					if (has(open)) {
+						write("Du hast die Schublade bereits geöffnet.^");
+						return(1);
+					}
+					if (has(locked)) {
+						if (schluessel.location()==pc) {
+							write("(Du schließt erst die Schublade mit dem
+								Schlüssel auf.)^");
+							with(~locked);
+						}
+						else {
+							write("Die Schublade ist abgeschlossen.^");
+							halt(1);
+							return(1);
+						}
+					}
+					if (!has(locked) && first) {
+						string s="Du öffnest die Schublade und findest darin ";
+						if (pulver.room()==versteck) {
+							s+="ein Buch, einen Brief und eine kleine Teedose.^";
+							pulver.moveto(schublade);
+							pulver.with(~hidden);
+						}
+						else {
+							s+="ein Buch und einen Brief.^";
+						}
+						write(s);
+						buecher.setShort("&Bücher, &Schriften, &Werke, &poetisch* Bücher, &poetisch* Schriften, &poetisch* Werke,
+							&astrologisch* Bücher, &astrologisch* Schriften, &astrologisch* Werke");
+						buch.setShort("Buch");
+						with(open);
+						first=0;
+						return(1);
+					}
+				}
+				
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+}
+
+class buch:stditem {
+	setShort("Buch");
+	moveto(schublade);
+	with(takeable);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_READ);
+			case(A_EXAMINE);
+				if (room()==raumSohn || room()==notizbuch.room()) {
+					write("(Ich nehme an, du meinst das Buch aus der Schublade.)^");
+				}
+				write("Der Titel des dicken Lederbandes und die Texte auf
+					seinen Seiten sind in einer dir unbekannten
+					Sprache und Schrift geschrieben. Nur auf Seite zwei
+					erkennst du einen kurzen Text in lateinischen Buchstaben:
+					\Thomas Holte: Von den Ersten und ihren Kulten, York 1620\^");
+				return(1);
+				
+			case(A_TAKE);
+				with(~hidden);
+			
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class brief:stditem {
+	setShort("+Brief");
+	moveto(schublade);
+	with(takeable);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_READ);
+			case(A_EXAMINE);
+				pc.read=1;
+				write("Der Brief ist handschriftlich geschrieben und war
+					versiegelt. Du liest ihn:^^
+					\London, 25. Oktober 1888^^
+					Bruder Ganesh, es betrübt mich, zu erfahren, daß dein
+					Zustand dir keine weitere Reise nach England erlaubt.
+					Hier würde ich dich von den Wirkungen des Giftes heilen,
+					das dir zweifellos deine Stiefmutter gab, um deine
+					Erbfolge und die Herrschaft eines Dieners der Ersten
+					zu verhindern.^^
+					Du fragst, ob das an dir begangene Verbrechen die Anrufung
+					eines Widergängers rechtfertigt. Als dein Hochmeister
+					sage ich: ja, folge dem Buch der Kulte und gib dem
+					Widergänger von deinem Blut, daß er wächst. Aber vergiß 
+					nicht, das Werkzeug deiner Rache wieder
+					unschädlich zu machen.^^
+					Lord Westcott, Hochmeister des Ordens der Ersten\^");
+				return(1);
+			case(A_TAKE);
+				with(~hidden);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+// =================
+//	 Korridor
+// ================
+
+
+class korridor:stdroom {
+	setShort("+Korridor");
+	setLong("Ein Korridor verbindet die Wohnräume der Herrscherfamilie. Türen
+		führen nach Norden und Süden. Eine breite Treppe führt hinab
+		in die Empfangshalle.^");
+	with(linefeed);
+	
+	void init() {
+		addExit(D_DOWN, halle, halle2korridor);
+	}
+	
+	void goto(int dir, object x) {
+		if (dir==D_NORTH || dir==D_SOUTH) {
+			string s=(dir==D_NORTH) ? "Savitris" : "Ganeshs";
+			write("Ein kleines Namensschild an der Tür sagt dir, daß dies die
+				Räume " + s + " waren.^^");	
+			schild.moveto(x);
+			if (dir==D_SOUTH) {
+				notizbuch.setShort("Notizbuch");
+				buecher.setShort("Buch, &Bücher, -Schrift, &Schriften, Werk, &Werke");
+			}	 
+		}
+		super.goto(dir,x);
+	}
+}
+
+class schild:stditem {
+	setShort("Namensschild, Schild, Türschild");
+	with(hidden, detail);
+	moveto(versteck);
+	
+	int onAction(int action) {
+		switch(action) {
+			case(A_EXAMINE);
+			case(A_READ);
+				string s=(room()==raumSohn) ? "Ganeshs" : "Savitris";
+				write("Das Schild sagt dir, daß dies die
+					Räume " + s + " waren.^");	
+				return(1);		 
+			default;
+				return(super.onAction(action));
+			
+		}
+	}
+	
+}
+
+class halle:stdroom {
+	setShort("-Empfangshalle, -Halle");
+	with(linefeed);
+	
+	int first = 1;
+	int m, n;
+	
+	void init() {
+		addExit(D_EAST, teezimmer, halle2teezimmer);
+		startDaemon();
+	}
+	
+	void description() {
+		if (first) {
+			first=0;
+			setLong("Neben einer Treppe in die obere Etage hängen zwei
+				große Ölgemälde an der Wand. Türen führen nach Süden und Osten.^^Mr. Hewitt folgt dir und
+				sagt: \Die Treppe führt zu den Wohnräumen im zweiten Stock, das
+				Teezimmer befindet sich dort im Osten. Beachten Sie bitte die
+				beiden Bilder. Shirmala ist die zweite Ehefrau des Rajas.
+				Dieses Bild zeigt Savitri, die erste Ehefrau Bahadurs.
+				Sie starb vor elf Jahren an der Schwindsucht. Das
+				andere Gemälde zeigt Ganesh, ihren Sohn und Halbbruder Raos.
+				Auch er starb vor fünf Monaten an der Schwindsucht. Der Raja
+				macht sich große Sorgen, jetzt auch seinen zweiten Sohn zu
+				verlieren.\^");
+			hewitt.moveto(halle);
+			bilder.moveto(halle);
+				
+		}
+		else {
+			setLong("Neben einer breiten Treppe in die obere Etage hängen zwei große Ölgemälde an der Wand. Im Osten liegt das Teezimmer. Im Süden kannst du den Palast wieder verlassen.^");
+		}
+		super.description();	
+	}
+	
+	void goto(int dir, object x) {
+		switch(dir) {
+			
+			case(D_EAST);
+			case(D_SOUTH);
+			case(D_UP);
+				if (hewitt.in(halle)) {
+					write("Mr. Hewitt sagt: \Schauen Sie sich um. Wir sehen uns
+						dann gleich wieder.\^^");
+					hewitt.moveto(versteck);
+				}	
+				
+			default;
+				super.goto(dir, x);
+		}
+		
+	}
+	
+	void daemon() {
+		/*
+		Savitri/Ganesh als Synonyme fuer Bilder nur wenn Spieler in der Halle,
+		da die Namen sonst bei Nachfragen im Teezimmer zum Bildobjekt fuehren.
+		*/
+		m = (pc.in(this)) ? m+1 : 0;
+		n = (!pc.in(this)) ? n+1 : 0;
+		if (m==1) {
+			bilder.setShort("&Ölgemälde, &Gemälde, Bild, &Bilder, Porträt, &Porträts, $Ganesh, $Savitri");
+		}
+		if (n==1) {
+			bilder.setShort("&Ölgemälde, &Gemälde, Bild, &Bilder, Porträt, &Porträts,");
+			savitri.setShort("-Rani, $Savitri");
+			ganesh.setShort("$Ganesh, +Widergänger, +Junge, Kind");			
+		}
+	}
+}
+
+class bilder:stditem {
+	setLong("Die beiden lebensgroßen Bilder zeigen Savitri, die erste Ehefrau
+		des Rajas, und ihren Sohn Ganesh. Savitri trägt einen traditionellen
+		Sari und üppigen Silberschmuck. Ihr Sohn zeigt sich dagegen ganz
+		westlich mit dunklem Anzug und Zylinder. Mutter und Sohn blicken
+		zur Seite und schauen sich so gegenseitig an.^");
+	with(hidden);
+	moveto(versteck);
+}
+
+class halle2teezimmer:stdexit {
+}
+
+class teezimmer:stdroom {
+	setShort("Teezimmer, Zimmer, +Raum");
+	with(linefeed);
+	int versammlung = 0;
+	
+	void description() {
+		string s;
+		if (versammlung==0) {
+			s = "Bequeme Sessel und Sofas bieten in diesem Raum Gelegenheit
+				zur Entspannung bei einer Tasse indischen Tees oder
+				alkoholischen Getränken. Im Westen kannst du das Teezimmer
+				verlassen.^";
+		}
+		
+		if (versammlung==1) {
+			s = "Teezimmer sind Orte der Entspannung. Jetzt aber haben
+				die Familie des Raja, Mrs. Sedlay, Mr. Biswan und
+				Mr. Hewitt in den bequemen Sitzmöbeln Platz genommen, um
+				von dem versuchten Attentat auf Rao zu berichten.^";
+		}
+		
+		if (versammlung==2) {
+				// nach Bericht
+				if (!has(visited) || isverbose) {
+					// Raumbeschreibung + Anwesende
+					s = "Teezimmer sind Orte der Entspannung. Jetzt aber haben
+						der Raja, die Rani, Rao, Mrs. Sedlay,
+						Mr. Biswan und Mr. Hewitt in den bequemen Sitzmöbeln
+						Platz genommen und warten auf die Ergebnisse deiner
+						Ermittlung. Im Westen kannst du das Teezimmer verlassen.^";
+				}
+				else {
+					// nur Anwesende
+					with(~visited);
+					s = "^Die Familie des Rajas, Mr. Hewitt,
+						Mrs. Sedlay und Mr. Biswan haben sich hier
+						versammelt und warten auf die Ergebnisse deiner
+						Ermittlung.^";
+				}
+		}
+		setLong(s);
+		super.description();
+		if (versammlung==1) {
+			raja.bericht();
+			versammlung=2;
+		}
+	}
+	
+	void timeout() {
+		raja.moveto(this);
+		rani.moveto(this);
+		rao.moveto(this);
+		hewitt.moveto(this);
+		biswan.moveto(this);
+		julia.moveto(this);
+		if (pc.room()==this) {
+			// Spieler ist vor anderen im Zimmer
+			write("^Raja Bahadur, Rani Shirmala, Rao, Mrs. Sedlay,
+				Mr. Biswan und Mr. Hewitt betreten das Zimmer und
+				nehmen Platz.^");
+			raja.bericht();
+			versammlung=2;	
+		}	
+		else {
+			// Spieler kommt erst nach anderen ins Zimmer
+			versammlung=1;
+		}
+	}
+	
+	void goto(int dir, object x) {
+		switch(dir) {
+			case(D_WEST);
+				write("Bevor du das Teezimmer verläßt, sagt der Raja: \Wir
+					werden hier auf Ihre Ergebnisse warten, Mr. Somerton.\^^");
+			default;
+				super.goto(dir,x);
+		}
+	}
+}
+
+class moebel:Item {
+	setShort("&bequem* Sitzmöbel, &bequem* Möbel, &Sessel");
+	with(hidden);
+	moveto(teezimmer);
+}
+
+class elefant:stditem {
+	setShort("+Elefant, +Staatselefant, +Bulle, groß* Tier, &Tiere");
+	setLong("Der Staatselefant von Jashpur ist ein mächtiger Bulle. Auf seinen
+		Stoßzähnen stecken goldene Kugeln, über seine Flanken fallen bunte Tücher und
+		auf seinem Rücken trägt er vier Sitze. In seinem Nacken sitzt sein Mahout.^");
+	with(hidden, living, open, moveable);
+	moveto(bahnhof);
+	int step;
+	
+	int onAction(int action) {
+		switch(action) {
+			
+			case(A_CLIMBUP);
+			case(A_SIT);
+			case(A_GOINTO);
+				if (bahnhof.has(west)) {
+					if (pc.location()!=this) {
+						pc.sitting=1;
+						pc.moveto(this);
+						hewitt.moveto(this);
+						biswan.moveto(this);
+						strickleiter.moveto(this);
+						sitze.moveto(this);
+						stosszaehne.moveto(this);
+						kugeln.moveto(this);
+						tuecher.moveto(this);
+						temp2.moveto(this);
+						hewitt.stopDaemon();
+						moveto(strasse);
+						startDaemon();
+						write("Du kletterst über die Strickleiter in einen der Sitze.
+							Als ihr alle sitzt, richtet sich der Elefant wieder auf
+							und ihr reitet schaukelnd durch die Straßen Jashpurs.^");
+					}
+					else {
+						write("Du sitzt doch schon auf dem Elefanten.^");
+					}
+				}
+				else {
+					write("Dafür mußt du etwas weiter nach Westen gehen.^");
+				}
+				return(1);
+			
+			default; 
+	     		return(super.onAction(action));
+		}
+	}
+	
+	void daemon() {
+		switch (step){
+			case(0);
+				write("^\Schauen Sie\, sagt Biswan Singh als ihr an einem
+					Tempel vorbeireitet, \das ist der Tempel Hanumans.
+					Der Vater des Rajas hat ihn anläßlich der Geburt seines
+					Sohnes gestiftet. Vorher gab es nur einen kleineren Tempel
+					nahe des Palastes.\^^
+					Als sich der Elefant dem Eingang bis auf wenige Meter
+					nähert, hörst du Gesänge aus dem Inneren, dann verschwinden
+					sie wieder im Lärm der Straße.^");
+				break;
+				
+			case(1);
+				write("^Auf der breiten Juwelenstraße, die aus der Stadt hinaus
+					führt, reitet ihr an einem Hotel vorbei. Die meisten Hotels
+					in Indien sind höchst unkomfortabel, aber diese Nacht wirst
+					du im Palast eines Rajas verbringen.^");
+					
+				if (zeitung.location()==verkaeufer) {
+					write("^Mr. Hewitt zieht eine Zeitung aus seinem Jackett und
+						reicht sie dir. (Du trägst jetzt eine Zeitung.)^^
+						\Haben Sie heute schon die Zeitung gelesen?
+						Die Russen protestieren in London wegen den Spionen.\^");
+					zeitung.moveto(player);
+					zeitung.with(~hidden);
+				}
+				break;
+				
+			case(2);
+				write("^Als das Stadttor hinter euch liegt, führt die Straße
+					erst durch die Felder einer Teeplantage und dann durch den
+					Dschungel zum Palast des Rajas.^");
+				break;
+				
+			case(3);
+				write("^Der Elefant erreicht das Tor in dem Eisenzaun,
+					der den Palast des Rajas umgibt. Zwei Wachen salutieren
+					und öffnen das Tor. Wenige Minuten später steigt ihr im 
+					Hof vor den roten Sandsteinmauern des Palastes von dem
+					Elefanten, der von seinem Mahout fortgeführt wird.^^
+					Vier Personen erwarten euch auf den Treppenstufen vor dem
+					Palast. Mr. Hewitt macht dich in höflichster Weise mit
+					ihnen bekannt.^^
+					Raja Bahadur Varma regiert Jashpur seit siebenunddreißig
+					Jahren. Der hochgewachsene Mann mit weißen Haaren und
+					Brille ist der Regierung nie mit den kostspieligen Exzessen
+					vieler anderer Fürsten aufgefallen.^^
+					Rani Shirmala Varma ist die Ehefrau des Rajas und
+					Mutter des zehnjährigen Rao Varma, der dich freundlich
+					begrüßt und den versuchten Anschlag auf sein Leben
+					offenbar unverletzt überstanden hat.^^
+					Die junge Mrs. Julia Sedlay lebt seit fünfzehn
+					Monaten in Indien. Als Hauslehrerin bereitet sie Rao auf
+					ein englisches Internat vor.^^
+					Mit aufgeregtem Bellen begrüßt dich auch Babur, der
+					Jagdhund des Rajas.^^
+					Nach der Begrüßung sagt Raja Bahadur:
+					\Um Mr. Somerton über die zu untersuchenden Ereignisse zu
+					informieren, lassen Sie uns bitte alle in einer halben Stunde
+					im Teezimmer treffen. Mr. Hewitt, bitte zeigen sie Mr. Somerton
+					vorher den Palast.\^^Kurz darauf stehst du mit Mr. Hewitt
+					allein vor dem Eingang im Norden. Durch das Tor im Süden
+					bist du gerade angekommen. Im Osten liegt der Palastgarten.^");
+				player.moveto(hof);
+				player.sitting=0;
+				hewitt.moveto(hof);
+				biswan.moveto(versteck);
+				elefant.moveto(versteck);
+				temp2.setShort("tmp");
+				strasse.setShort("-Straße");
+				tempel.setShort("+Tempel");
+				teezimmer.startTimer(6);
+				break;
+		}
+		step++;
+	}
+	
+}
+
+class stosszaehne:Item {
+	setShort("&Stoßzähne");
+	moveto(bahnhof);
+}
+
+class kugeln:Item {
+	setShort("&golden* Kugeln");
+	moveto(bahnhof);
+}
+
+class tuecher:Item {
+	setShort("&bunt* Tücher");
+	moveto(bahnhof);
+}
+
+class sitze:Item {
+	setShort("&Sitze, +Sitz");
+	moveto(bahnhof);
+}
+
+class kutschen:stditem {
+	setShort("&Kutschen, &Rikschas, &Pferdekutschen, -Kutsche, -Pferdekutsche, -Rikscha");
+	setLong("Die am Rand des Platzes wartenden Rikschas und Pferdekutschen bringen
+		Reisende zu ihre Zielen in Jashpur. Um zum Palast des Rajas zu gelangen, wirst du
+		sie aber nicht brauchen.^");
+	with(hidden);
+	moveto(bahnhof);
+}
+
+class strickleiter:Item {
+	setShort("-Strickleiter, -Leiter");
+	moveto(bahnhof);
+}
+
+class hewitt:NPC {
+	setShort("$Mr. Hewitt, $Mr Hewitt, $Charles Hewitt, $Charles, $Hewitt");
+	setLong("Mr. Hewitt ist der Regierungsvertreter am Hof und dient seit
+		vielen Jahren in der indischen Zivilverwaltung. Auch er begegnet der
+		Hitze mit einem hellen Anzug und einem Tropenhelm.^");
+	with(hidden);
+	moveto(versteck);
+	
+	int folgePc = 0;
+	
+	void begruessung() {
+		write("\Mr. Somerton? Willkommen in Jashpur!\ Ein älterer Herr,
+			ebenfalls mit Anzug und Tropenhelm gekleidet,
+			kommt dir entgegen und greift nach deiner Hand.^^
+			\Ich bin Charles Hewitt, Vertreter der Regierung am Hof des
+			Rajas Bahadur Varma.
+			Darf ich Ihnen vorstellen\, Mr. Hewitt deutet zu einem Sikh
+			in Uniform, \Mr. Biswan Singh, Kommandant der Palastwache.\^^
+			Ihr begrüßt euch. Dann läßt der im Nacken des Elefanten
+			sitzende Mahout sein Tier auf die Knie gehen, klettert in die
+			Sitze auf seinem Rücken und läßt eine Strickleiter herab.^^
+			\Wir können aufbrechen, meine Herren\, sagt Mr. Hewitt.^");
+		moveto(bahnhof);
+		biswan.moveto(bahnhof);
+		startTimer(2);
+	}
+	
+	void timeout() {
+		startDaemon();
+	}
+	
+	void daemon() {
+		if (location()==bahnhof && pc.location()!=elefant) {
+			write("^Mr. Hewitt und Mr. Biswan warten auf dich.^");
+		}
+		if (folgePc && pc.room()!=room()) {
+			write("");
+		}
+	}
+	
+}
+
+class mahout:NPC {
+	setShort("+Mahout");
+	setLong("Der Mahout führt den Elefanten sicher durch die Straßen Jashpurs.^");
+	with(hidden);
+	moveto(elefant);
+}
+
+class biswan:NPC {
+	setShort("$Mr. Biswan, $Mr Biswan, $Biswan, $Singh");
+	setLong("Der kräftige Sikh ist seit zwanzig Jahren Kommandant der
+		Palastwache. Seine Familie diente bereits dm Großvater des Rajas.^");
+	with(hidden);
+	moveto(versteck);
+	
+}
+
+class glas:stditem {
+	setShort("Glas, Marmeladenglas, +schwarz* Schleim");
+	with(takeable, container, slime);
+	moveto(versteck);
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			
+			case(A_DROPINTO);
+				if (issecond()) {
+					write("Dafür ist das Glas zu klein.^");
+					halt(1);
+					return(1);
+				}
+				break;
+				
+			case(A_EAT);
+				if (has(slime)) {
+					write("Du steckst einen Finger in das Glas und führst ihn
+						dann zum Mund. Der Schleim ist ungenießbar.^");
+				}
+				else {
+					write("Das Glas ist doch leer.^");
+				}
+				return(1);	
+			
+			case(A_LOOKON);
+			case(A_EXAMINE);
+				if (has(slime)) {
+					write("Ein schwarzer, bitter riechender Schleim klebt
+						in dem Glas.^");
+				}
+				else {
+					write("Von dem Schleim im Glas ist nichts mehr zu sehen.^");
+				}
+				return(1);
+				
+			case(A_SMELL);
+				if (has(slime)) {
+					write("Der Schleim im Glas verbreitet einen bitteren Geruch.^");
+					return(1);
+				}
+			
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class attentat:stditem {
+	setShort("Attentat,+Anschlag");
+	moveto(versteck);
+}
+
+class westcott:stditem {
+	setShort("$Westcott");
+	moveto(versteck);
+}
+
+class raja:NPC {
+	setShort("+Raja, $Bahadur, $Raja Bahadur, $Bahadur Varma, $Varma, $Raja Varma");
+	setLong("Raja Bahadur Varma regiert Jashpur seit siebenunddreißig
+			Jahren. Der hochgewachsene Mann mit weißen Haaren und
+			Brille ist der Regierung nie mit den kostspieligen Exzessen
+			vieler anderer Fürsten aufgefallen.^");
+	with(hidden);
+	moveto(versteck);
+	
+	void bericht() {
+		write("^Raja Bahadur bittet Mrs. Sedlay und seinen Sohn dir von dem 
+			versuchten Mordanschlag zu berichten. Mrs. Sedlay beginnt mit
+			ruhiger Stimme:
+			\Wegen der Hitze unterrichte ich Rao drei Stunden am Morgen
+			und zwei Stunden am Abend. Am Samstag beendeten wir gegen 
+			20:30 Uhr den Mathematikunterricht am Seeufer im Garten. Die
+			Dämmerung hatte bereits begonnen. Ich ging zurück auf mein
+			Zimmer, Rao wollte noch im Garten bleiben.\^^
+			Jetzt fährt Rao fort: " + rao.erzaehlung + 
+			"^Das kurze Schweigen nach Raos Bericht beendet Mr. Biswan: \Ich war
+			mit den Wachen schnell am Ufer. Aber Sakira ließ sich nicht
+			zurück in den Käfig treiben, wir mußten ihn erschießen. Gleich
+			danach untersuchte ich den Käfig. Das Schloß war aufgebrochen
+			und das hier klebte an ihm.\^^
+			Mr. Biswan reicht dir ein Marmeladenglas, auf dessen Boden
+			ein schwarzer, zähflüssiger Schleim klebt und einen bitteren
+			Geruch verbreitet. Es ist kein Erdöl und stammt von keinem Tiger
+			(Du hast jetzt ein Glas).^^
+			Raja Bahadur wendet sich an dich: \Meine erste Frau und Raos
+			Halbbruder starben an der Schwindsucht. Bitte klären Sie diesen
+			Anschlag auf Rao auf und helfen uns, weitere Gefahr von ihm
+			abzuwenden.\^");       
+		glas.moveto(pc);
+	}
+}
+
+class rani:NPC {
+	setShort("-Rani, $Shirmala, $Rani Shirmala, $Shirmala Varma");
+	setLong("Rani Shirmala Varma ist die junge Ehefrau des Rajas und
+		Mutter des zehnjährigen Rao Varma.^");
+	with(hidden);
+	moveto(versteck);
+}
+
+class savitri:NPC {
+	setShort("-Rani, $Savitri");
+	with(hidden);
+	moveto(versteck);
+}
+
+class rao:NPC {
+	setShort("$Rao, $Rao Varma");
+	with(hidden);
+	moveto(versteck);
+	string erzaehlung;
+	
+	void init() {
+	
+		erzaehlung="\Ich hatte die Segelyacht dabei, die Mr.
+			Hewitt, der auch ein geschickter Modellbauer ist, letzte Woche
+			fertiggestellt hat. Als ich das Boot wieder aus dem Wasser zog,
+			sah ich auf dem Uferweg ein Kind auf mich zukommen. Es war ein kleiner Junge, und ich fühlte, daß etwas mit ihm nicht stimmte. Ich
+			lief zurück zu der Bank, auf der ich vorher neben Mrs. Sedlay
+			Mathematik gelernt hatte. Neben der Bank stehen ein Pipalbaum und
+			eine Laterne. Der Junge folgte mir nicht weiter in das Licht der
+			Laterne, er blieb kurz stehen und verschwand dann im Gebüsch neben
+			dem Weg. Und dann tauchte an seiner Stelle Sakira auf, das ist
+			unser Palasttiger. Jemand hatte ihn aus seinem Käfig gelassen! Ich
+			war schnell auf dem Baum und rief um Hilfe. Dicht unter mir
+			wurde Sakira sehr wütend.\^";
+	}
+}
+
+class julia:NPC {
+	setShort("$Mrs. Sedlay, $Mrs Sedlay, $Julia, $Sedlay, $Julia Sedlay");
+	setLong("Mrs. Julia Sedlay ist Mitte Dreißig und lebt seit fünfzehn
+		Monaten in Indien. Als Hauslehrerin bereitet sie Rao auf
+		ein englisches Internat vor.^^");
+	with(hidden);
+	moveto(versteck);
+}
+
+class babur:NPC {
+	setShort("$Babur, +Hund, +Jagdhund");
+	with(hidden);
+	moveto(versteck);
+	object where;
+	int n=0;
+	int sniffing=0;
+	int atpc;
+	
+	void init() {
+		startDaemon();
+	}
+	
+	void daemon() {
+		if (sniffing==0 &&
+			random(3)==0 &&
+			glas.room()!=versteck &&
+			pc.read && 
+			pc.room()!=where) {
+			moveto(pc.room());
+			string s=(where.has(visited)) ? "^" : ""; 
+			s+=(n==0) ? "Babur ist dir gefolgt.^" : 
+				"Babur, der Hund des Rajas ist hier.^";
+			write(s);
+			n=0;
+		}
+		else {
+			if (sniffing==1 && room()!=where && room()==pc.room()) {
+				write("^Babur schnüffelt hier aufgeregt herum.^");
+			}
+			n++;
+		}
+		where=pc.room();
+	}
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			case(A_EXAMINE);
+				write("Babur ist der Jagdhund des Rajas. Er hat ein braun-weißes Fell und eine sehr gute Spürnase.^");
+				return(1);
+		
+			case(A_SHOW);
+			case(A_SNIFF);
+			case(A_GIVE);
+				object x;
+				fetch (x, x.isfirst() || x.issecond(), 0) {
+					if (x==glas) {
+						if (sniffing==0) {
+							write("Der Hund schnüffelt an dem Glas, wedelt mit
+								dem Schwanz und sucht mit der Nase auf dem
+								Boden die Duftspur des Schleims.^");
+							sniffing=1;
+						}
+						else {
+							write("Babur hat die Spur des Schleims schon
+								aufgenommen.^");
+						}
+					}
+					else {
+						if (x!=this) {
+							write("Gelangweilt schnüffelt der Hund an <dem x>.^");
+						}
+					}
+				}
+				halt(1);
+				return(1);
+				
+			case(A_FOLLOW);
+				if (sniffing==0) {
+					write("Du folgst keinem Hund, der so ziellos durch die
+						Gegend läuft.^");
+				}
+				if (sniffing==2) {
+					write("Das brauchst du jetzt nicht mehr.^");
+				}
+				if (sniffing==1) {
+					if (pc.room()!=tempel) {
+						s="Babur folgt seiner Nase und du folgst Babur.
+							Die Verfolgung endet in dem alten Tempel am
+							Rand des Gartens. ";
+						pc.moveto(tempel);
+						moveto(tempel);
+						stopDaemon();
+					}
+					else {
+						s="Seine Nase scheint Babur schon ans Ziel geführt
+							zu haben. ";
+					}
+					s+="Aufgeregt schnüffelt der Hund an einer der Steinfliesen
+						auf dem Boden.^";
+					write(s);	
+					sniffing=2;
+				}
+				return(1);	
+				
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+class rupie:stditem {
+	setShort("-Rupie, -Münze, Geld");
+	setLong("Die Rupie ist eine zwischen Ostafrika und Birma gebräuchliche 
+		Währung.^");
+	with(takeable);
+	moveto(pc);
+}
+
+class verkaeufer:NPC {
+	setShort("+Junge, +Zeitungsjunge, +Zeitungsverkäufer, +Verkäufer");
+	setLong("Der Junge ist etwa 12 Jahre alt. Vor sich trägt er seine Zeitungen.^");
+	with(hidden);
+	moveto(bahnhof);
+	
+	int onAction(int action) {
+		switch(action) {
+			
+			case(A_GIVE); 
+				if (rupie.isfirst() || rupie.issecond()) {
+					return(zeitung.onAction(A_BUY));
+				}
+			
+			default; 
+	     		return(super.onAction(action));  
+ 		}
+	}
+	
+	int onOrder(int action) {
+		write("Der junge möchte dir eher eine Zeitung verkaufen.^");
+		return(1);
+	}
+	
+}
+
+class tor:Item {
+	setShort("Tor");
+	with(hidden);
+	moveto(bahnhof);
+}
+
+class affe:NPC {
+	setShort("Äffchen, Aeffchen, +Affe, -blau* Weste, klein* Tier, &Tiere");
+	with(hidden);
+	moveto(bahnhof);
+	
+	int onAction(int action) {
+		switch(action) {
+			
+			case(A_GIVE); 
+				if (issecond()) {
+					write("Dafür hat das Äffchen keine Verwendung.^");
+					return(1);
+				}
+				break;
+				
+			case(A_EXAMINE); 
+				if (sadhu.step>0) {
+					return(sadhu.onAction(action));
+				}
+				else {
+					write("Kleine Äffchen wie dieses leben oft in Tempeln oder
+						reisen mit Fakiren durch das Land. Mit seiner blauen Weste
+						könnte es aber auch zu einem Zirkus in Europa
+						gehören.^");
+					return(1);
+				} 
+				
+			case(A_ASK);
+			case(A_TELL);
+				write("Das Äffchen kann leider nicht sprechen. Du bist dir
+					aber nicht sicher, ob es dich auch nicht versteht.^");
+				halt(1);
+				return(1);
+				
+			default;
+				write("Du solltest das Tier eines Fakirs besser nicht belästigen.^");
+				halt(1);
+				return(1); 
+		}
+	}
+	
+}
+
+class kaefig1:Item {
+	setShort("+Käfig,+Metallkäfig");
+	moveto(bahnhof);
+	
+	int onAction(int action) {
+		switch(action) {
+			
+			case(A_EXAMINE); 
+				return(sadhu.onAction(action));
+				
+			default;
+				return(super.onAction(action)); 
+		}
+	}
+}
+
+class decke1:Item {
+	setShort("-Decke");
+	moveto(bahnhof);
+}
+
+class pulver:stditem {
+	setShort("-grün* Teedose, -grün* Dose, +grün* Deckel, blau* Pulver");
+	with(hidden, container, takeable, openable, closeable);
+	moveto(versteck);
+	
+	void timeout() {
+		with(~hidden);
+		moveto(pc);
+	}
+	
+	int onAction(int action) {
+		string s;
+		switch(action) {
+			
+			case(A_DROPINTO);
+				if (issecond()) {
+					write("In der kleinen Dose ist nur für das Pulver Platz.^");
+					halt(1);
+					return(1);
+				}
+				break;
+			
+			case(A_TAKEOUT);
+				if (isfirst() && issecond()) {
+					write("Du mußt das Pulver nicht herausnehmen. Um es näher
+						zu untersuchen, kannst du es verstreuen.^");
+					halt(1);
+					return(1);
+				}
+				else {
+					with(~hidden);
+				}
+				break;
+			
+			case(A_EAT);
+				if (!has(open)) {
+					write("(Du öffnest erst die Dose.)^");
+					with(open);
+				}
+				write("Du steckst einen Finger in das Pulver und führst ihn
+					dann zum Mund. Das Pulver ist ungenießbar.^");
+				return(2);	
+			
+			case(A_EXAMINE);
+			case(A_LOOKON); 
+			case(A_LOOKINTO);
+				if (action==A_LOOKINTO && !has(open)) {
+					s+="(Du öffnest erst die Dose.)^";
+					with(open);
+				}
+				if (name()<3) {
+					s+="Die grüne Dose mit der Aufschrift \Assam Tee\ ist
+						kleiner als deine Faust. ";
+					if (has(open)) {
+						s+="In der Dose befindet sich ein blaues Pulver.^";
+					}
+					else { 
+						s+="Du kannst ihren Deckel, der gerade geschlossen ist,
+							auf und zu machen.^";
+					}
+				}
+				else {
+					if (!has(open)) {
+						s="(Du öffnest erst die Dose.)^";
+						with(open);
+					}
+					s+="Das blaue Pulver in der Dose ist offenbar kein Tee.^";
+					
+				}
+				write(s);
+				return(1);
+				
+			case(A_STREW);
+				if (isfirst()) {
+					if (!has(open)) {
+						s="(Du öffnest erst die Dose.)^";
+						with(open);
+					}
+					object x;
+					int a, b, c, ok=0;
+					fetch(x, x.issecond(), 0) {
+						a=(x==glas);
+						b=(x==boden && boden.in(kammer));
+						c=(x==tempel2kammer && room()==tempel);
+						if (a) {
+							if (glas.has(slime)) {
+								write("Als das Pulver den Schleim im Glas berührt,
+									beginnt er zu schäumen. Dampf steigt aus dem
+									Glas und wenig später bleibt von dem Schleim
+									nur noch ein leichter, bitterer Geruch.^");
+								glas.with(~slime);
+							}
+							else {
+								write("Nichts passiert.^");
+							}
+							ok=1;
+						}
+						if (b) {
+							write("Die Stellen, an denen das Pulver den
+								Schleim berührt, beginnen zu schäumen und zu
+								dampfen.^");
+							kammer.with(dampf);
+							ok=1;
+						}
+						if (c) {
+							write("Du streust etwas von dem Pulver in das Loch.^");
+							kammer.with(dampf);
+							ok=1;
+						}
+					}
+					if (!ok) {
+						if (room()!=kammer) {
+							write("Du verstreust etwas von dem Pulver aus der Dose.
+								Nichts passiert.^");
+						}
+						else {
+							write("Du streust das Pulver auf den Boden der
+								Kammer. Die Stellen, an denen das Pulver den
+								Schleim berührt, beginnen zu schäumen und zu
+								dampfen.^");
+							kammer.with(dampf);
+						}
+					}
+					if (pc.has(fighting) && (!glas.issecond())) {
+						ganesh.tot();
+						ende();
+					}
+					halt(1);
+					return(1);
+				}
+				
+			case(A_TAKE);
+				with(~hidden);
+				
+			default;
+				return(super.onAction(action)); 
+		}
+	}
+	
+}
+
+class zuschauer:stdcreature {
+	setShort("&Zuschauer, &Kinder");
+	with(hidden);
+	moveto(bahnhof);
+	setLong("Von den etwa zwanzig Zuschauern sind die Hälfte Kinder.
+		Europäer kannst du unter ihnen nicht entdecken.^");
+	
+	int onOrder(int action) {
+    	write("Die Leute achten nur auf den Fakir am Boden.^");
+    	return(1);
+    }			
+}
+
+class sadhu:NPC {
+	setShort("+Fakir, &den Fakir, &dem Fakir, +Sadhu");
+	with(first, second, hidden);
+	moveto(bahnhof);
+	int step;
+	string ausgabe;
+	
+	void init() {
+		sadhu.commands[0] = A_GIVEME;
+	}
+		
+	int onAction(int action) {
+		switch(action) {
+			
+			case(A_EXAMINE);
+			case(A_PERFORM);
+				if (room()==bahnhof) {
+					if (step==0) {
+						if (action==A_EXAMINE) { // bei z/Perform nur Affen zeigen
+							write("Der Fakir trägt ein Lendentuch, einen Turban und einen
+								weißen Bart und sitzt im Lotossitz auf einer Decke.");
+							if (affe.room()==bahnhof) {
+								write(" Zwischen seinen Beinen sitzt ein braunes Äffchen in
+									einer blauen Weste. Vor ihm steht
+									ein kleiner Metallkäfig, gerade groß genug für das
+									Äffchen.^");
+							}
+							else {
+								write(" Vor ihm steht ein kleiner Metallkäfig.^");
+							}
+						}
+						if (has(first)) {
+							write("^Fakire, von den Hindus auch Sadhus genannt,
+								leben meist von Spenden und sind
+								bei Europäern für ihre oft bizarren Kunststücke
+								bekannt, die du in Kalkutta schon beobachten
+								konntest.^");
+							setShort("+Fakir, $Fakir, +Sadhu");
+							with(~first);
+							ausgabe = "^Der Fakir schaut dich an und sagt: \Sahib,
+								der Elefant des Rajas\, er deutet zu dem Elefanten
+								im Westen, \erwartet euch. Aber vielleicht
+								wollt ihr mir noch einen Moment zuschauen.\^";
+							startTimer(2);
+						}
+					}
+					
+					if (step==1) {
+						write("Der Fakir öffnet den Käfig vor sich und klatscht
+							einmal in die Hände. Darauf läuft das Äffchen in
+							den Käfig und schließt die Käfigtür hinter sich.
+							Deutlich kannst du das Äffchen zwischen den
+							Gitterstäben sehen.^");
+					}
+					
+					if (step==2) {
+						write("Die Decke, auf der er eben noch saß, faltet der
+							Fakir jetzt um den Käfig. Als die Decke den
+							Käfig vollständig umhüllt, tritt er zur
+							Seite, zieht an der Decke und, du hast es geahnt,
+							zum Vorschein kommt ein leerer Käfig.^");
+						affe.moveto(versteck);
+						if (has(second)) {
+							with(~second);
+							ausgabe=(action==A_EXAMINE) ? "^" : "";
+							ausgabe += "Das Äffchen, das eben aus dem Käfig verschwand, taucht
+								wieder auf. Du siehst nicht, woher es kommt. Aber es springt
+								an deinen Beinen hoch, greift dabei in deine Jackentasche und
+								sitzt auf deiner Schulter. Bevor du reagieren kannst,
+								ist das Tier schon wieder bei seinem Herrn.
+								Du greifst in deine Tasche und findest dort eine kleine Dose.^";
+							pulver.startTimer(2);
+						}
+						else {
+							ausgabe=(action==A_EXAMINE) ? "^" : "";
+							ausgabe += "Das Äffchen, das eben aus dem Käfig verschwand, taucht
+								auf der Schulter eines der um den Fakir stehenden
+								Kinder wieder auf. Bevor das Mädchen reagieren kann,
+								ist das Tier schon wieder bei seinem Herrn.^";
+						}
+						startTimer(2);
+					}
+					if (zeitung.location()==this) {
+						write("^Neben dem Fakir liegt eine Zeitung.^");
+					}
+					step = (step<2) ? step+1 : 0;
+				}
+				return(1);
+
+			case(A_GIVE); 
+				if (rupie.isfirst() || rupie.issecond()) {
+					write("\Danke Sahib.\ Der Fakir steht auf, geht mit der
+						Rupie zu dem Zeitungsjungen und kommt kurz darauf
+						mit einer Zeitung wieder. Der Junge verschwindet in der
+						Bahnhofshalle.^");
+					zeitung.with(~hidden);
+					zeitung.moveto(sadhu);
+					verkaeufer.moveto(versteck);
+					rupie.moveto(versteck);
+				}
+				else {
+					write("Dafür hat der Fakir keine Verwendung.^");
+					halt(1);
+				}
+				return(1);
+				
+			default; 
+	     		return(super.onAction(action)); 
+		}
+	}
+	
+	void timeout() {
+		write(ausgabe);
+		affe.moveto(bahnhof);
+	}
+	
+}
+
+class russen:Item {
+	setShort("&Russen, &russisch* Agenten, &russisch* Spione");
+	moveto(versteck);
+}
+
+class zeitung:stditem {
+	setShort("-Zeitung, $Times, $Times of India, +Artikel, &Zeitungen");
+	with(hidden,takeable,first);
+	moveto(verkaeufer);
+	
+	int seite;
+	string ausgabe = "Es ist eine Ausgabe der <i>Times of India</i> vom Dienstag,
+		dem 21. Mai 1889.^";
+
+	int onAction(int action) {
+		if (location()==verkaeufer && action!=A_BUY) {
+			write("Du solltest erst eine Zeitung kaufen.^");
+			return(1);
+	    }	
+		
+		switch(action) {
+			case(A_BUY); 
+				if (rupie.location()==pc) {
+					write("Du gibst dem Jungen eine Rupie, er reicht dir eine
+						Zeitung und verschwindet kurz darauf in die Bahnhofshalle.^");
+					with(~hidden);
+					verkaeufer.moveto(versteck);
+					rupie.moveto(versteck);
+					moveto(pc);
+				}
+				else {
+					write("Dafür brauchst du Geld.^");
+				}
+				return(1); 
+			
+			case(A_EXAMINE);
+				write(ausgabe);
+				return(1);
+				
+	     	case(A_READ);
+	     		if (has(first)) {
+	     			write(ausgabe+"^");
+	     			with(~first);
+	     		}
+	     		if (seite==0) {
+	     			write("Auf der ersten Seite liest du einen Bericht über
+	     				den Protest des russischen Botschafters in
+	     				London gegen die Verhaftung zweier Agenten des
+	     				Zaren in Lahore. Vor drei Tagen waren die Männer,
+	     				angebliche Kaufleute, festgenommen worden, nachdem sie
+	     				dem Kahn von Kotal eine hohe Summe für Informationen
+	     				über Garnisonen im afghanischen Grenzgebiet
+	     				geboten haben sollen.^");
+	     		}
+	     		if (seite==1) {
+	     			write("Auf Seite fünf liest du einen Artikel über den
+	     				Besuch des Maharaja von Mysore, einem der reichsten
+	     				Männer der Welt, auf der diesen Monat eröffneten
+	     				Weltausstellung in Paris. Eine Fotografie zeigt
+	     				den Maharaja und sein Gefolge vor dem kürzlich
+	     				fertiggestellten stählernen Eiffelturm.^");
+	     		}
+	     		if (seite==2) {
+	     			write("Auf der Sportseite liest du einen Bericht über
+	     				das erste Spiel des von Lord Hawkes geführten
+	     				Cricket-Teams in Indien. Zur großen Überraschung
+	     				des Berichterstatters unterlag das britische Team
+	     				gegen die Mannschaft des Orient Cricket Clubs
+	     				aus Bombay.^");
+	     		}
+	     		
+	     		seite = (seite<2) ? seite+1 : 0;
+	     		if (seite>0) {
+	     			write("(Du kannst noch weitere Artikel lesen.)^");
+	     		}
+	     		else {
+	     			write("(Du hast jetzt die letzte Seite erreicht.)^");
+	     		}
+	     		return(1);
+	     	
+	     	default;
+	   		 	return(super.onAction(action));
+ 		}
+	}
+}
+
+void main() {
+	title="Ein Fall in Jashpur";
+	write("<b>" + title + "</b>^Version " + serial() + 
+		" Geschrieben 2010 von Oliver Berse^
+    	Tippe HILFE für weitere Informationen zum Spiel^^
+    	Als dein Zug am Morgen Kalkutta verließ, war die Wärme noch angenehm.
+    	Während der Fahrt durch den Dschungel Bengalens
+    	stieg die Temperatur beständig. Und jetzt, wo der Zug unter der
+    	Mittagssonne im Bahnhof von Jashpur zum Stehen kommt, sind dein Anzug
+    	wie das Notizbuch in deinen Händen schweißgetränkt.^^
+    	Bevor du aussteigst, wirfst du einen letzten Blick auf die wenigen
+    	in Kalkutta verfügbaren Informationen über den kleinen Fürstenstaat
+    	Jashpur und das versuchte Attentat auf den Sohn des Rajas.^^
+    	Die Regierung befürchtet eine politische Intrige in Jashpur.
+    	Und so beginnt zwei Monate nach deiner Ankunft dein erster großer Fall
+		in Indien.^^");
+	StatusLineFormat(4);
+	pc.moveto(bahnhof);
+	setPlayer(pc);
+	bahnhof.description();
+}

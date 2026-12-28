@@ -1,0 +1,12 @@
+[package]
+name = "floyd-next"
+version = "0.20.32"
+edition = "2021"
+description = "Modernized Rust implementation of the Floyd adventure language"
+license = "MIT"
+
+[[bin]]
+name = "floyd"
+path = "src/main.rs"
+
+[dependencies]

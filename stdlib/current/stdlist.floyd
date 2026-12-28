@@ -1,0 +1,116 @@
+/*------------------------------------------------*/
+/* shortList / longList:                          */
+/* Geben Liste der in c enthaltenen Objekte aus   */
+/* c: ein Raum oder Behaelter, der sich mit dem   */
+/* Spieler in einem Raum befinden muss            */
+/* casus: grammatischer Fall fuer Ausgabe         */
+/* m: linker Rand fuer shortList                  */
+/*------------------------------------------------*/
+/* Version 3.0.0 vom 07.04.2010 */
+
+void shortList(object c, int casus, int m) {
+	object x;
+	string s;
+	fetch (x,x.in(c) && !x.has(hidden) && x!=player,0) {
+		s=x.getShort(casus,2);
+		if (x.has(worn)) {
+			s += " (" + x.robe + ")";
+		}
+		write(substr("          ",1,m)+s);
+		if (x.items()>0 && (x.has(open) || x.has(transparent))) {
+			if (!x.has(living)) {
+				s=(x.items()==1) ? "befindet" : "befinden";
+				write(", darin "+s+" sich:^");
+			}
+			else {
+				write(", <der x> trägt:^");
+			}
+			shortList(x,C_NOM,m+2);
+		}
+		else {
+			write("^");
+		}
+	}
+}
+
+// Liefert Auflistung der Objekte in einem Container als String zurueck
+// vsingular/vplural: Verb fuer ein oder mehrere Objekte: liegen,befinden etc.
+// pronomen: 0=In Name 1=In ihm/ihr
+string contentList(object c, string vsingular, string vplural, int pronomen) {
+	object x;
+	string s;
+	int i;
+	fetch(x,(x.in(c)) && (!x.has(hidden)),0) {}
+	if (!player.in(c)) {
+		if (pronomen) {
+			s+="In "+c.pnoun(C_DAT,0)+" ";
+		}
+		else {
+			s+="In "+c.getShort(C_DAT,1)+" ";
+		}
+		s+=((c.objectsInside()==1) && (x.gender()<G_PLURAL)) ? vsingular : vplural;
+	}
+	else {
+		s+="Neben dir ";
+		s+=((c.objectsInside()==1) && (x.gender()<G_PLURAL)) ? vsingular : vplural;
+		s+=" darin noch";
+	}
+	fetch (x,x.in(c) && !x.has(hidden) && x!=player && player.scope(x),0) {
+		s=(x.gender()<G_PLURAL) ? s+" <ein x>" : s+"<~ein x>";
+		if (x.has(worn)) {
+			s+=x.robe;
+		}
+		i++;
+		if (i<count) {
+			s=(i<count-1) ? s+"," : s+" und";
+		}
+	}
+	return(s);
+}
+
+string strLongList(object c, int casus) {
+	object x1,x2;
+	string s;
+	int i;
+	fetch (x1,(x1.in(c)) && (!x1.has(hidden)) && (x1!=player),0) {
+		if (x1.gender()<G_PLURAL) {
+			s=(casus==C_ACC) ? s+"<einen x1>" : s+"<ein x1>";
+		}
+		else {
+			s=(casus==C_ACC) ? s+"<~einen x1>" : s+"<~ein x1>";
+		}
+		if (x1.has(worn)) {
+			s+=x1.robe;
+		}
+		if (x1.has(container)) {
+			x2=x1;
+		}
+		i++;
+		if (i<count) {
+			s=(i<count-1) ? s+", " : s+" und ";
+		}
+	}
+	if (x2!=NULL) {
+		if (x2.objectsInside()>0 && (x2.has(open) || x2.has(transparent))) {
+			s=s+". "+contentList(x2,"befindet sich ","befinden sich ",0);
+		}
+	}
+	return(s + ".");
+}
+
+void longList(object c, int casus) {
+	write(strLongList(c, casus) + "^");
+}
+
+
+#ifndef JAVA
+// liefert Anzahl sichtbarer Objekte im Container, nur Floyd<3.0
+int objectsInside(object c) {
+	object x;
+	int n;
+	fetch (x,x.in(c) && !x.has(hidden) && x!=player,0) {
+		n++;
+	}
+	return(n);
+}
+#endif

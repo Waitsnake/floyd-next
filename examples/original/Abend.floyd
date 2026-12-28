@@ -1,0 +1,581 @@
+// In der Wildnis
+
+
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stdexit.floyd>
+#include <stditem.floyd>
+#include <stderror.floyd>
+
+#define A_COLLECT         101
+#define A_BUILD           102
+#define A_INCEND          103
+#define A_DO              104
+#define A_EXIT_CONTAINER  105
+#define A_INFLAME         106
+#define A_DRINK           107
+#define A_EAT             108
+#define A_SLEEP           109
+
+
+verb("sammle #noun",A_COLLECT,0);
+verb("baue #single auf",A_BUILD,0);
+verb("zünde #noun an",A_INCEND,0);
+verb("entzünde #noun",A_INCEND,0);
+verb("zünde #noun mit #single an",A_INCEND,0);
+verb("stelle|nehme|nimm #held ab|herunter",A_DROP,0);
+verb("gehe|steige aus #single",A_EXIT_CONTAINER,0);
+verb("mache #single",A_DO,0);
+verb("reibe #single an #single",A_INFLAME,0);
+verb("trinke #single",A_DRINK,0);
+verb("trinke #single aus",A_DRINK,0);
+verb("trinke aus #single",A_DRINK,0);
+verb("esse #single",A_EAT,0);
+verb("iss #single",A_EAT,0);
+verb("schlafe",A_SLEEP,0);
+verb("schlafe ein",A_SLEEP,0);
+verb("lege dich schlafen",A_SLEEP,0);
+//verb("lege #single ins #single",A_PUT,0);
+
+class lichtung:stdroom {
+  setShort("Auf einer Lichtung");
+  
+  void description() {
+    string s = "Du bist auf einer kleinen Lichtung, die von allen
+    Seiten mit Wald umgeben ist. Überall liegen kleine Zweige am
+    Boden herum. In der Mitte der Lichtung ist eine Feuerstelle";
+    
+    if (feuerstelle.has(brennt)) {
+      s += "mit einem munteren Feuer";
+    }
+
+    setLong(s+".^");
+    super.description();
+  }
+  
+  void goto(int dir, object x) {
+  	write("Es ist schon dunkel und nicht mehr sinnvoll herumzugehen.");
+  }
+  
+}
+
+class nirwana:stdroom {
+  // zum verschwindenlassen von gegenstaenden
+}
+
+class feuerstelle:stditem {
+  setShort("-Feuerstelle, Feuer, Lagerfeuer");
+  with(~takeable,hidden,~brennt);
+
+  moveto(lichtung);
+  
+  void description() {
+    string s = "Die Feuerstelle ist mit ein paar Steinen begrenzt.";
+    
+    if (has(brennt)) {
+      write(" Ein kleines Feuer spendet wohltuende Wärme.");
+    } else {
+	  if (holz.has(gesammelt)) {
+	    s += " Auf der Feuerstelle liegt ein kleiner Haufen Brennholz.";
+	  } else {
+	    s += " Kalte Asche zeugt vom letzten Feuer.";
+	  }
+	}
+	setLong(s+"^");
+	
+  }
+
+  int onAction(int action) {
+    switch (action) {
+      case (A_DO);
+        write("Gute Idee! Aber wie mache ich das?^");
+	  case (A_EXAMINE);
+ 	  case (A_LOOKON);
+	    description();
+        super.onAction(action);
+        return(1); break;
+	  case (A_INCEND);
+	    if (issecond()) {
+	      write("Du solltest ausser dem Lagerfeuer nichts anzünden!^");
+	      halt(1);
+	      return(1);
+	    }
+	    if (has(brennt)) {
+	      write("Das Feuer brennt doch schon!^");
+	      halt(1);
+	      return(1);
+	    } else {
+	      object anzuender;
+	      fetch(anzuender, anzuender.issecond(),0) {
+	      	if (anzuender != streichholz) {
+	      	  write("Wie soll denn das gehen?^");
+	      	  halt(1);
+	      	  return(1);
+	      	}
+	      }
+	      if (streichholz.location() != spieler && !streichholz.issecond()) {
+	        write("Ohne etwas zum Anzünden wird das nicht klappen.^");
+	        halt(1);
+	        return(1);
+	      } 
+	      if (!spieler.scope(streichholz)) {
+	      	write("Wo ist hier ein Streichholz?^");
+	      	halt(1);
+	      	return(1);
+	      }
+	      if (!streichholz.has(brennt)) {
+	        write("Wenn das Streichholz brennen würde, wäre es besser ...^");
+	        halt(1);
+	        return(1);
+	      }
+	      with(brennt);
+	      write("Das trockene Holz fängt schnell Feuer und brennt schon bald
+	      mit einer munteren Flamme vor sich hin.^");
+	      halt(1);
+	      return(1);
+	    }
+	    return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+  
+}
+
+class rucksack:stditem {
+  setShort("+groß* Rucksack");
+  with(takeable, openable,~open, container);
+  
+  void description() {
+    string s;
+    
+    if (location() == spieler) {
+      // auf dem Rücken
+      s = "Der Rucksack hängt schwer auf deinem Rücken. Um ihn genauer 
+      zu untersuchen musst du ihn abnehmen.^";
+    } else {
+      // abgelegt
+      s = "Der Rucksack ist riesengroß";
+      if (zelt.location() == this) {
+        s += " und prall gefüllt";
+	  }
+	  if (!has(open)) {
+	    s+= ". Er ist geschlossen";
+	  }
+	  s += ".^";
+    }
+    setLong(s);
+  }
+  
+  moveto(spieler);
+  
+  int onAction(int action) {
+    switch (action) {
+	  case (A_EXAMINE);
+ 	  case (A_LOOKON);
+	    description();
+        super.onAction(action);
+        return(1); break;
+      case (A_OPEN);
+        if (rucksack.location() == spieler) {
+          write("Dafür musst du den Rucksack vorher abstellen!^");
+        } else {
+          return(super.onAction(action));
+        }
+        return(1); break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+  
+}
+
+class innentasche:stditem {
+  setShort("-klein* Innentasche, -Tasche");
+  with(~takeable, openable,~open, container);
+  
+  moveto(rucksack);
+}
+
+class schachtel:stditem {
+  setShort("-Streichholzschachtel,-Schachtel");
+  with(takeable, container, openable, closeable, ~open);
+  
+  moveto(innentasche);
+
+  void description() {
+    string s = "Eine ganz normale Streichholzschachtel. Und auch trocken!";
+    if(has(open)) {
+    	s += " In der Schachtel ist noch ein letztes Streichholz.";
+    }
+    setLong(s+"^");
+  }
+  
+  int onAction(int action) {
+    switch (action) {
+	  case (A_EXAMINE);
+ 	  case (A_LOOKON);
+ 	  case (A_LOOKINTO);
+	    description();
+        super.onAction(action);
+        setLong("");
+        super.onAction(action);
+        return(1); break;
+        
+      case (A_TAKE);
+        with(~hidden);
+        return (super.onAction(action));
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+}
+
+class streichholz:stditem {
+  setShort("Streichholz");
+  with(hidden,takeable);
+  
+  moveto(schachtel);
+  
+  int onAction(int action) {
+    switch (action) {
+
+	case (A_INCEND);
+	  if (issecond()) {
+	    write("Lass den Unsinn, mit Feuer spielt man nicht!^");
+	    return(1);
+	  }
+	  if (has(brennt)) {
+	    write("Das Streichholz brennt doch schon. Pass auf, dass du dir die
+	    Finger nicht verbrennst!^");
+	  } else {
+	    with(brennt);
+	    write("Das Streichholz zischt als du es an der Streichholzschachtel reibst
+	    und brennt dann mit kleiner Flamme.^");
+	    moveto(spieler);
+	  }
+	  return(1); break;
+      case (A_INFLAME);     
+        return(onAction(A_INCEND)); break;
+    default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+
+class zelt:stditem {
+  setShort("gelb* Zelt");
+  with(takeable,~aufgebaut);
+  
+  moveto(rucksack);
+  
+  int onAction(int action) {
+    switch (action) {
+	
+	  case (A_BUILD);
+	    if (zelt.location() != rucksack) {
+	      write("Innerhalb kurzer Zeit hast du das Zelt aufgebaut.^");
+	      with(aufgebaut,openable,~open, container, enterable);
+	      moveto(lichtung);
+	    } else {
+	      write("Dafür musst du es erst aus dem Rucksack nehmen!^");
+	    }
+	    return(1); break;
+	  case (A_EXIT_CONTAINER);
+	    if (spieler.location() == zelt) {
+	      return (super.onAction(A_EXIT));
+	    } else {
+	      write("Dort bis du doch gar nicht!^");
+	    }
+	    return(1);
+	    break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class flasche:stditem {
+  setShort("-Wasserflasche,-Flasche,Wasser");
+  with(takeable,openable,closeable,~open,voll);
+  
+  moveto(rucksack);
+
+  int onAction(int action) {
+    switch (action) {
+	  case (A_DRINK);
+	    if (has(voll)) {
+	      if (!has(open)) {
+	        write("Die Flasche ist noch verschlossen!^");
+	      } else {
+	        write("Ah, hat das gut getan! Du warst wirklich durstig.^Die Flasche ist nun leer.^");
+	        with(~voll);
+	      }
+	    } else {
+	      write("Die Flasche ist leider schon leer!^");
+	    }
+	    return(1);
+	    break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+}
+
+class dose:stditem {
+  setShort("-blau* Plastikdose,-blau* Dose");
+  setLong("Eine der Plastikdosen, die du zum Wandern gerne für
+           die Brotzeit mitnimmst.^");
+
+  with(takeable, container, openable, closeable, ~open);
+  
+  moveto(rucksack);
+}
+
+class semmel:stditem {
+  setShort("-Wurstsemmel,-Semmel");
+  with(takeable);
+  
+  moveto(dose);
+  
+  int onAction(int action) {
+    switch (action) {
+      case (A_EAT);
+        write("Die Wurstsemmel schmeckt deftig und läßt dich wieder
+        zu Kräften kommen.
+        Prima, dass Mama die gute Schinkenwurst hineingelegt hat.^
+        Ruck-Zuck ist die Semmel weg.^");
+        semmel.moveto(nirwana);
+        return(1);
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+class schokolade:stditem {
+  setShort("-Schokoladentafel,-Schokolade");
+  with(takeable);
+  
+  moveto(dose);
+  
+  int onAction(int action) {
+    switch (action) {
+      case (A_EAT);
+        if(semmel.location() != nirwana) {
+          write("Lieber erst als Nachspeise!^");
+        } else {
+          write("Ist das lecker! Du liebst Schokolade!^
+          Schon bald ist die ganze Schokolade verschwunden.^");
+          schokolade.moveto(nirwana);
+        }
+        return(1);
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+
+class holz:stditem {
+  setShort("Brennholz,Holz, &klein* Zweige");
+  setLong("Die Zweige sind überall am Boden verteilt. Der letzte
+  Sturm hat sie wohl von den Bäumen gerissen. Die Zweige sind trocken.^");
+  
+  with(takeable,hidden,~gesammelt,~genommen);
+  
+  moveto(lichtung);
+  
+  int onAction(int action) {
+	object target;
+    switch (action) {
+	  case (A_COLLECT);
+	    write("Du sammelst einige Zweige und legst sie auf die Feuerstelle.^");
+	    with(gesammelt);
+	    return(1);
+	    break;    
+	  case (A_TAKE);
+	  	with(genommen);
+	  	write("Du nimmst einige Zweige in die Hand.^");
+	  	return(1);
+	  	break;
+	  case (A_DROP);
+	  case (A_DROPON);
+	    if (!has(genommen)) {
+	      write("Dafür müsstest du erst Holz sammeln!^");
+	      return (1);
+	    }
+	  	fetch (target,target.issecond(),0) {
+	  	  if (target == feuerstelle) {
+	  	    with(gesammelt);
+	  	    write("Du legst das Brennholz auf die Feuerstelle.^");
+	  	  } else {
+	  	    write("Du läßt die Zweige wieder auf den Boden fallen.^");
+	  	  }
+	  	}
+	  	return(1);
+	  	break;
+      case (A_INCEND);
+        int ret = feuerstelle.onAction(action);
+        return (ret);
+        break;
+      default;
+        return (super.onAction(action));
+    }
+  }
+
+}
+
+
+
+class spieler:stdcreature {
+  setShort("$du,$dich,$mich,$Korbinian");
+  
+  setLong("Du bist ein Pfadfinder mit Namen Korbinian. Trotz deiner Jugend
+  hast du schon viel Erfahrung und kennst dich in der Natur prima aus.^");
+  with(takeable); // wichtig fuer ins Zelt legen
+  
+  moveto(lichtung);
+
+  int onAction(int action) {
+    int mangel = 0;
+    string strMangel[] = ("","","","");
+    switch (action) {
+      case (A_SLEEP);
+  	    if (location() != zelt) {
+  		  write("Die Nacht wird kalt und feucht. Du kannst nicht im Freien schalfen!^");
+  		  return(1);
+  		}
+  		// Spieler im Zelt
+  		if (!feuerstelle.has(brennt)) {
+  		  mangel++;
+  		  strMangel[mangel] = "Kälte";
+  		}
+  		if (semmel.location() != nirwana) {
+  		  mangel++;
+  		  strMangel[mangel] = "Hunger";
+  		}
+  		if (flasche.has(voll)) {
+  		  mangel++;
+  		  strMangel[mangel] = "Durst";
+  		}
+  		if (mangel > 0) {
+  			write("Du kannst vor " + strMangel[1]);
+  			if (mangel > 2) {
+  			  write(", " + strMangel[2]);
+  			}
+  			if (mangel > 1) {
+  			 write(" und " + strMangel[mangel]);
+  			}
+  			write(" nicht einschlafen.^");
+  		}
+      return(1); break;
+    default;
+        return (super.onAction(action));
+    }
+  }
+  
+  void daemon() {
+    int hinweis = moves() % 14;
+    if (!feuerstelle.has(brennt)) {
+      switch (hinweis) {
+        case (2);
+          write("Brr! Dich fröstelt.^");
+          break;
+        case (6);
+          write("Der Abend ist ziehmlich kalt!^");
+          break;
+        case (10);
+          write("Du frierst.^");
+          break;
+        case (13);
+          write("Dir klappern die Zähne.^");
+          break;
+      }
+    }
+    
+    if (rucksack.location() == spieler) {
+      switch (hinweis) {
+        case (3);
+          write("Oh, ist der Rucksack schwer!^");
+          break;
+        case (7);
+          write("Dir tut der Rücken weh vom schweren Rucksack.^");
+          break;
+        case (11);
+          write("Wenn du nicht bald den Rucksack abnimmst brichst du zusammen!^");
+          break;
+      }
+    }
+    
+    if (semmel.location() != nirwana) {
+      switch (hinweis) {
+        case (4);
+          write("Langsam bekommst du Hunger.^");
+          break;
+        case (9);
+          write("Dir knurrt der Magen.^");
+          break;
+        case (12);
+          write("Du musst immer wieder an Essen denken.^");
+          break;
+      }
+    }
+    
+    if (flasche.has(voll) && moves() > 10) {
+      switch ((moves()-10) % 12) {
+        case (1);
+          write("Du hast einen trockenen Mund.^");
+          break;
+        case (4);
+          write("Du musst etwas trinken.^");
+          break;
+        case (11);
+          write("Deine Kehle ist wie ausgedörrt!^");
+          break;
+      }
+    
+    }
+    
+    if (spieler.location() == zelt && 
+        feuerstelle.has(brennt) &&
+        semmel.location() == nirwana &&
+        !flasche.has(voll)) {
+    	write("Ah, endlich ausruhen! Gute Nacht!^^Du hast gewonnen!!!^^");
+    	quit;
+    }
+  }
+}
+
+
+void main(){
+  setPlayer(spieler);
+  spieler.moveto(lichtung);
+
+    write("In der Wildnis^^
+    Version "+serial()+" geschrieben 2009
+    von Raimund Seisenberger für Korbinian^^
+    Die heutige Wanderung war lange. Dein Rucksack kommt dir
+    schwerer als sonst vor. Als Pfadfinder bist du vieles
+    gewohnt, doch diesmal bist du sehr erschöpft.^
+    Der Tag neigt sich, du wirst hier die kommende Nacht bleiben
+    müssen.^^
+    Mach es dir gemütlich!!^^^");
+
+//     Tippe <b>Info</> für Informationen zum Spiel^^");
+     
+     lichtung.description();
+     
+     spieler.startDaemon();
+}

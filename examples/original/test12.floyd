@@ -1,0 +1,21 @@
+class diningroom{
+
+}
+
+class chair {
+  moveto(diningroom);
+  
+}
+
+class table {
+
+}
+
+class hero {
+
+}
+
+void main(){
+	hero.moveto(diningroom);
+	setPlayer(hero);
+}

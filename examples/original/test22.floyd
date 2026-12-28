@@ -1,0 +1,26 @@
+
+class auto {
+  setShort("Auto");
+
+  int getName(){
+    return (1);
+  }
+
+}
+
+class ford : auto {
+  setShort("Ford");
+
+  int getName(){
+    return (super.getName()+1);
+  }
+  
+  
+}
+
+
+void main(){
+
+write("auto: "+auto.getName()+"^");
+write("ford: "+ford.getName()+"^");
+}

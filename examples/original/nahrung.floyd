@@ -1,0 +1,16 @@
+class apfel:stditem {
+	setShort("+Apfel");
+	moveto(spieler);
+	with(edible,takeable);
+	
+	void init() {
+		food=3;
+		startDaemon();
+	}
+	
+	void deamon() {
+		if (food==0) {
+			moveto(versteck);
+		}
+	}
+}

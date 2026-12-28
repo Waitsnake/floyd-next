@@ -1,0 +1,32 @@
+// Test for data in classes with inheritance
+
+class abstract base {
+	int baseNr = 1;
+	
+	string baseStr;
+}
+
+class childA : base {
+	int locNr;
+	int locNr2 = 2;
+	
+	void setBaseNr(int nr) {
+		baseNr = nr;
+	}
+}
+
+class childB : base {
+
+	void setBaseNr(int nr) {
+		baseNr = nr;
+	}
+
+}
+
+void main() {
+	childA.setBaseNr(3);
+	childB.setBaseNr(4);
+	box("nur zum Test^mal sehen");
+	write("A.base = " + childA.baseNr + "^");
+	write("B.base = " + childB.baseNr);
+}

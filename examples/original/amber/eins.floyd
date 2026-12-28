@@ -1,0 +1,6 @@
+class Test1 {	
+	
+	int rnd() {
+		return 1;
+	}
+}

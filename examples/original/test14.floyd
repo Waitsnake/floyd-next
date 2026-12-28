@@ -1,0 +1,25 @@
+
+
+void main(){
+
+int var = 3;
+
+write("^vor switch");
+
+switch(var){
+
+case (1);
+  write("^1");
+case (2);
+  write("^2");
+  break;
+case (3);
+  write("^3");
+  break;
+default;
+  write("^default");  
+}
+
+write("^nach switch");
+
+}

@@ -1,0 +1,19 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+class ballA {
+	setShort("+grün* Ball");
+}
+
+class ballB {
+	setShort("+blau* Ball");
+}
+
+void main() {
+}

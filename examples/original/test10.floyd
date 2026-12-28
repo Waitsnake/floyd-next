@@ -1,0 +1,23 @@
+
+class door {
+  with(openable);
+  
+}
+
+void main(){
+
+  write("vor with^");
+  door.with(open);
+  door.with(known);
+  door.with(open);
+  door.with(~open);
+  door.with(~unknown);
+  if (door.has(openable)){
+    write("has openable^");
+  }
+  if (door.has(open)){
+    write("Error has(): open not there^");
+  }
+  
+  write("nach with^");
+}

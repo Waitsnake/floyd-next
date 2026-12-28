@@ -1,0 +1,20 @@
+
+class Eins {
+}
+
+class Zwei {
+}
+
+void main() {
+	
+	int a = 1;
+	int b;
+	
+	Zwei.moveto(Eins);
+	
+	b = Zwei.in(Eins) && !a; 
+	
+	write(b);
+}
+
+

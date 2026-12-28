@@ -1,0 +1,47 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+class tom:stdcreature {
+	setShort("$Tom");
+	setLong("Das ist Tom.^");
+	moveto(zimmer); 
+}
+
+class tim:stdcreature {
+	setShort("$Roboter");
+	setLong("Das ist Tim.^");
+	moveto(zimmer); 
+}
+
+class spieler:stdcreature {
+	//setShort("$mich");
+	setLong("Ich bin der Spieler.^");
+	moveto(zimmer);
+}
+
+class zimmer:stdroom {
+	setShort("Zimmer");
+}
+
+int ja_nein() { 
+	string t;
+	do { 
+		t=getKey();
+	} 
+	while (t!="j" && t!="n"); 
+	write(t+"^"); 
+	return(t=="j");
+}
+
+void main() {
+	//setPlayer(spieler);
+	setTime(420,1); 
+   StatusLineFormat(3);
+   ja_nein(); 
+}

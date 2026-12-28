@@ -1,0 +1,25 @@
+void main() {
+  int m; 
+ do {
+   m=menu(1,"MenŸtitel^ 
+     Punkt A^ 
+     Punkt B^ 
+     Punkt C"); 
+   switch (m) {
+     case(1); 
+       write("Text fŸr den ersten Punkt ...^"); 
+       break; 
+     case(2); 
+       write("Text fŸr den zweiten Punkt ...^"); 
+       break; 
+     case(3); 
+       write("Text fŸr den dritten Punkt ...^"); 
+       break; 
+   }
+   if (m>0) {
+     write("^Weiter"); 
+     getKey(); 
+   }
+ }while(m>0); 
+}
+

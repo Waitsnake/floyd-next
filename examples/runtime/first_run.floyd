@@ -1,0 +1,14 @@
+// Erste ausführbare Floyd-Stufe: Variablen, Rechnen, Schleife und write().
+void main() {
+    int punkte = 0;
+    int runde = 1;
+    while (runde <= 3) {
+        punkte = punkte + runde * 10;
+        runde++;
+    }
+    if (punkte == 60) {
+        write("Punktestand: ", punkte, "^Floyd-Code wird ausgeführt.^");
+    } else {
+        write("Unerwarteter Punktestand: ", punkte);
+    }
+}

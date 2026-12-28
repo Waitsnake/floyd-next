@@ -1,0 +1,75 @@
+/*----------------------------------------------------------
+zum Testen, November 2011
+----------------------------------------------------------*/
+
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+// --- weiteres Verb ---
+
+#define A_TEST       100
+verb ("test", A_TEST, 0);
+
+// --- Raum ---
+
+class Halle:stdroom {
+	setShort("-Halle der Programmierfehler");
+	setLong("Hallo Oliver. Ich freue mich, dass Du Dir Zeit nimmst.^
+		Ich habe den Code auf das Wesentliche gekürzt. So müsste es in wenigen Minuten
+		möglich sein, die beiden Fehler zu verstehen.^
+		Gib bitte <b>test</b> ein.^");
+}
+
+// --- der Spieler ---
+
+class spieler:stdcreature {
+	setShort("mich");
+	setLong("Du bist ein armes Geschöpf, das nur existiert, um einen Test durchzuführen.^");
+	moveto(Halle);
+	object testFunction() {
+		write ("Vor der If-Verzweigung in testFunction bin ich noch da.
+			Nach dieser Zeile kommt wieder der Eingabe-Prompt, was nicht sein sollte.^");
+		if (has(living)) // Wenn "has(living)" durch "this.has(living)" ersetzt wird, geht es. Warum? Steckt ein gr√∂√üeres Problem dahinter?
+			{
+				write ("Weder bin ich hier ...^");
+		}
+		else
+		{
+			write ("... noch bin ich hier. Seltsam.^");
+		}
+		write ("Das If habe ich nicht überlebt. Was ist passiert?^");
+		return(this);
+	}
+	int onAction(int action) {
+		object x;
+		string s;
+		switch(action) {
+			case(A_TEST);
+				write("<b>Erster, eher harmloser Fehler</b>: Es wird gleich fälschlicherweise das Wort \von\ zweimal ausgegeben:^");
+				s="von <dem this>^";
+				write(s);
+				write(spieler.pnoun(C_DAT,0));
+				write("<b>Zweiter, problematischer Fehler</b>: Gleich stürzt das Programm teilweise ab.^");
+				x = testFunction();
+				write("Ich habe die Funktion überlebt!^");
+				return(1);
+			default;
+				return(super.onAction(action));
+		}
+	}
+}
+
+// --- Main ---
+
+void main() {
+	setPlayer(spieler);
+	title = "Zwei Bugs";
+	Halle.description();
+}
+

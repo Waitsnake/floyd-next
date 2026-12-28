@@ -1,0 +1,33 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+
+
+class roboter:stditem {
+  setShort("+klein* Roboter,klein* Robot");
+  //with(openable,closeable,~open,schott,~underground, hidde, detail);
+  moveto(raum);
+}
+
+class raum:stdroom { 
+  setShort("-Höhle"); 
+  setLong("Eine Höhle ohne Ausgang^"); 
+}
+
+class spieler:stdcreature { 
+  setShort("mich"); 
+  setLong("Du bist nur ein namenloser Beispiel-Held.^"); 
+} 
+
+void main() { 
+  // setPlayer() bestimmt die Spielerklasse 
+  setPlayer(spieler); 
+  spieler.moveto(raum); 
+  raum.description(); 
+}

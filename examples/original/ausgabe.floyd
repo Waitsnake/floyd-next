@@ -1,0 +1,33 @@
+class apfel { 
+  setShort("+rot* Apfel"); 
+} 
+ 
+class kiste { 
+  setShort("-Kiste"); 
+} 
+ 
+class fahrrad { 
+  setShort("Fahrrad"); 
+} 
+ 
+class leute { 
+  setShort("&Leute"); 
+} 
+ 
+ 
+class tom { 
+  setShort("$Tom"); 
+} 
+ 
+class lara { 
+  setShort("$Lara"); 
+} 
+ 
+void main() { 
+  object x; 
+  fetch(x,x!=NULL,0) { 
+    write("<Der x>, der Name <des x>, <~der x>, <!der x>, 
+      <der x wird werden> gesehen.^"); 
+  }
+} 
+

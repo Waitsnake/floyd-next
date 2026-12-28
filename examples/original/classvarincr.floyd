@@ -1,0 +1,23 @@
+class auto {
+  setShort("Auto");
+  int counter = 1;
+}
+
+void main() {
+int i = 1;
+
+write("Start counter = " + auto.counter);
+auto.counter++;
+write("^New counter = " + auto.counter);
+auto.counter--;
+write("^Old counter = " + auto.counter);
+
+
+write("^^Start counter = " + i);
+i++;
+write("^New counter = " + i);
+i--;
+write("^Old counter = " + i);
+
+
+}

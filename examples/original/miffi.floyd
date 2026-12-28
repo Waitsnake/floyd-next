@@ -1,0 +1,253 @@
+//
+// M I F F Y - Ein Spiel für Theresia
+//
+
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+#define A_LEAN     100
+#define A_CLIMB    101
+
+verb("klettere|steige nach oben",D_UP);
+verb("klettere|steige nach unten",D_DOWN);
+verb("klettere|steige hinauf",D_UP);
+verb("klettere|steige hinunter",D_DOWN);
+
+verb("lehne|stelle #single an|zu #single",A_LEAN,0);
+verb("steige|klettere #single hinauf",A_CLIMB,0);
+verb("steige|klettere #single hinunter",D_DOWN,0);
+verb("steige|klettere auf #single",A_CLIMB,0);
+verb("hebe #single auf",A_TAKE,0);
+verb("ergreife|greife|packe #single",A_TAKE,0);
+
+// --- Raeume ---
+
+class vor_haus:stdroom {
+  setShort("Vor Haus");
+  void description(){
+    string s;
+    object leit = leiter;
+    if (leit.location() == vor_haus) {
+      if (leit.angelehnt == 0) {
+        s="Vor dem Haus liegt eine Leiter am Boden.^";
+      }
+      else {
+        s="Am Haus ist eine Leiter angelehnt.^";
+      }
+    }
+    setLong("Du stehst vor deinem kleinen Haus.^
+			 Im Westen siehst Du einen kleinen Teich, im Osten befindet sich eine Baumgruppe.^"+s);
+	super.description();
+  }
+
+  void init() {
+    addExit(D_WEST,am_teich,vor_haus2am_teich);
+    addExit(D_EAST,baumgruppe,vor_haus2baumgruppe);
+  }
+}
+
+
+class am_teich:stdroom {
+  setShort("Am Teich");
+  setLong("Vor Dir liegt ein kleiner Teich. Viele grüne Pflanzen wachsen an seinem Rand.^
+		Im Osten liegt Dein Haus.^");
+
+}
+
+class baumgruppe:stdroom {
+  setShort("-Baumgruppe");
+  void description(){
+    string s;
+    object leit = leiter;  
+    if (leit.location() == baumgruppe) {
+      if (leit.angelehnt == 0) {
+        s="Vor dir liegt eine Leiter am Boden.^";
+      }
+      else {
+        s="Am höchsten Baum ist eine Leiter angelehnt.^";
+      }
+    }
+    setLong("Hier stehen einige große Bäume mit dicken Ästen.^Über Dir ist dichtes Laub. "+s);
+    super.description();
+  }
+
+  void init(){
+  }
+
+}
+
+class auf_baum:stdroom {
+  setShort("Auf dem Baum");
+  setLong("In einer Astgabel vor dir ist ein Vogelnest.^");
+}
+// --- Verbindungen ---
+
+class vor_haus2am_teich:stdexit {
+}
+
+class vor_haus2baumgruppe:stdexit {
+  with(hidden);
+}
+
+class baumgruppe2auf_baum:stdexit {
+  with(hidden);
+}
+
+// --- der Spieler ---
+
+class miffi:stdcreature {
+  setShort("dich,mich");
+  setLong("Du bist Miffi, ein kleines, nettes Hasenmädchen.^");
+
+  int onAction(int action) {
+      return(super.onAction(action));
+  }
+}
+
+
+// --- Objekte ---
+
+class leiter:stditem {
+  setShort("-lang* Holzleiter,-lang* Leiter");
+  setLong("Die Leiter ist aus Holz und lang genug, um auf einen Baum zu steigen.");
+  moveto(vor_haus);
+  with(hidden,takeable);
+  int angelehnt=1;
+
+  int onAction(int action) {
+    object y;
+    object r;
+    object r2;
+    switch(action) {
+      case(A_LEAN);
+        fetch(y,y.issecond(),0) {
+          if (y == baum || y == haus) {
+             write("Du lehnst die Leiter an <den y>.^");
+             angelehnt = 1;
+             moveto(y.room());
+             if (y == baum) {
+               baumgruppe.addExit(D_UP,auf_baum,baumgruppe2auf_baum);
+             }
+          }
+          else {
+            write("Du kannst die Leiter leider nicht an <den y> anlehnen.^");
+          }
+        }
+        return(1); break;
+      case(A_TAKE);
+        angelehnt = 0;
+        baumgruppe.exits[D_UP] = NULL;
+        return(super.onAction(action)); break;
+      case(A_CLIMB);
+        if (angelehnt == 1) {
+          r = location();
+          if (r.exits[D_UP] != NULL) {
+            r.goto(D_UP,miffi);
+          } else {
+            write("Dorthin solltest du lieber nicht klettern!^");
+          }
+          return(1); break;
+        } else {
+          return(super.onAction(action)); break;
+        }
+      default;
+        return(super.onAction(action));
+    }
+  }
+
+}
+
+class baum:stditem {
+  setShort("+höchst* Baum,&Bäume");
+  setLong("Auf dem höchsten Baum kannst du ein Vogelnest sehen.^");
+  moveto(baumgruppe);
+  with(hidden);
+
+  int onAction(int action) {
+    object y;
+    switch(action) {
+      case(A_CLIMB);
+        if (leiter.angelehnt == 1 && leiter.room() == baumgruppe) {
+          baumgruppe.goto(D_UP,miffi);
+          return(1); break;
+        } else {
+          write("Du kannst dich am glatten Baumstamm nicht hochziehen. Zum Hochklettern brauchst du eine Hilfe.^");
+          return (1); break;
+        }
+      default;
+        return(super.onAction(action));
+    }
+  }
+}
+
+class haus:stditem {
+  setShort("dein* Haus");
+  moveto(vor_haus);
+  with(hidden);
+
+}
+
+class vogel:stditem {
+  setShort("+klein* Vogel");
+  setLong("Der kleine Vogel ist noch sehr jung und kann noch nicht fliegen. Er ist wohl aus seinem Nest gefallen.^");
+  moveto(baumgruppe);
+  with (takeable,~hidden);
+
+  int onAction(int action) {
+    object y;
+    switch(action) {
+      case(A_DROPINTO);
+        fetch(y,y.issecond(),0){
+            if (y == nest) {
+              write("Du legst den kleinen Vogel in das Nest. Glücklich zwitschert er.^^");
+              write("Du hast deine Aufgabe prima erledigt!^^* * G E W O N N E N * *^^");
+              moveto(y);
+              halt(1);
+              quit;
+            } else {
+              return(super.onAction(action));
+            }
+        }
+        break;
+      default;
+        return(super.onAction(action));
+    }
+  }
+
+}
+
+class nest:stditem {
+  setShort("Nest, Vogelnest");
+  moveto(auf_baum);
+  with (hidden,container,open,~openable,~closeable);
+}
+
+class pflanzen:stditem {
+  setShort("&Pflanzen");
+  setLong("Bei den Pflanzen handelt es sich um Sumpfgras und Schilf.^");
+  moveto(am_teich);
+  with(hidden,~takeable);
+}
+
+class teich:stditem {
+  setShort("+Teich");
+  setLong("Der Teich liegt ruhig und still da.^");
+  moveto(am_teich);
+  with(hidden,~takeable);
+}
+
+// Hauptroutine
+void main() {
+  setPlayer(miffi);
+  miffi.moveto(vor_haus);
+  write("MIFFI^Ein einfaches Text-Spiel für Theresia^
+    Version "+serial()+" Geschrieben 2004
+    von Raimund Seisenberger^^Schlüpfe in die Rolle von Miffi und erforsche deine Umgebung.^^");
+  vor_haus.description();
+}

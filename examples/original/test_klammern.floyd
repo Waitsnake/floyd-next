@@ -1,0 +1,11 @@
+class Test {
+	setShort("+Test");
+
+	void print() {
+		write("<Der this bleibt bleiben> völlig unbeeindruckt.^");
+	}
+}
+
+void main() {
+	Test.print();
+}

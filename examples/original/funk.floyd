@@ -1,0 +1,47 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+class RaumA: stdroom { 
+    setShort("+Raum A"); 
+} 
+
+class RaumB: stdroom { 
+    setShort("+Raum B"); 
+} 
+
+class Etwas: stditem { 
+    setShort("Etwas"); 
+    
+    moveto(RaumA); 
+    
+    void onAction(int action) { 
+        return super.onAction(action); 
+    } 
+    
+    void daemon() { 
+        moveto(RaumB);
+        write(Etwas.room().getShort(C_NOM, 0)); 
+    } 
+} 
+
+class spieler:stdcreature {
+	moveto(RaumA);
+}
+
+void main() { 
+    Etwas.startDaemon(); 
+    setPlayer(spieler); 
+}
+
+
+/*
+>z
+Die Zeit vergeht ...
+Raum B
+*/

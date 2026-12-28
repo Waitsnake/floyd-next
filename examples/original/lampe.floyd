@@ -1,0 +1,74 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+
+class raum:stdroom {
+  setShort("Raum");
+}
+
+class spieler:stdcreature {
+}
+
+class batterie:stditem {
+	setShort("-Batterie"); 
+	with(takeable); 
+	int onAction(int action) {
+		switch(action) {
+			case(A_TAKE); 
+			case(A_TAKEOUT); 
+				lampe.with(~light); 
+				lampe.with(~on); 
+			default; 
+				return(super.onAction(action)); 
+		}
+	}
+}
+
+class lampe:stditem {
+	setShort("-Taschenlampe,-Lampe"); 
+	with(takeable,switchable,openable,closeable,container); 
+	int onAction(int action) {
+		switch(action) {
+			case(A_SWITCHON); 
+				if (batterie.in(lampe)) {
+					with(light); 
+					return(super.onAction(action)); 
+				}
+				else {
+         				write("Nichts passiert^"); 
+         				return(1); 
+       			}
+       			break; 
+     		case(A_SWITCHOFF); 
+       			with(~light); 
+     		default; 
+       			return(super.onAction(action)); 
+   		}
+	}
+}
+
+void test() {
+	string t,s;
+	write("Ende mit Q^");
+	//do {
+    	t=getKey();
+        write(t);
+	//} while (t!="q");
+	write("stop^");
+}
+
+void main() {
+	raum.with(~light); 
+	setPlayer(spieler);
+	spieler.moveto(raum);
+	lampe.moveto(spieler); 
+	batterie.moveto(spieler);
+	test();
+}
+

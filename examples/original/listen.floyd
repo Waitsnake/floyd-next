@@ -1,0 +1,69 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+class schatzkammer:stdroom {
+	setShort("-Schatzkammer");
+}
+
+class abstract maxI:stditem {
+	with(takeable); 
+	int onAction(int action) {
+		switch(action) {
+			case(A_TAKE); 
+				if (objectsInside(actor)==actor.maxInventar) {
+					write("<Der actor> <kannst kann> <den this> 
+						nicht mehr aufnehmen.^"); 
+					return(1); 
+					break; 
+				}
+			default; 
+				return(super.onAction(action));         
+		}
+	}
+}
+
+class krone:maxI {
+	setShort("-Krone");
+	moveto(schatzkammer); 
+}
+
+class truhe:maxI {
+	setShort("-Truhe");
+	moveto(schatzkammer); 
+}
+
+class taler:maxI {
+	setShort("+Taler");
+	moveto(truhe); 
+}
+
+void list(object behaelter) {
+	object x; 
+	fetch(x, x.in(behaelter), 0) {
+		write(x+"^"); 
+   		if (x.items()>0) {
+     		list(x); 
+   		}
+ 	}
+ 	
+}
+
+class spieler:stdcreature {
+	int maxInventar=2;
+	int onAction(int action) {
+		return(super.onAction(action));
+	} 
+}
+
+void main() {
+	//list(schatzkammer); 
+	setPlayer(spieler);
+	spieler.moveto(schatzkammer);
+}
+

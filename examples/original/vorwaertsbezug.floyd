@@ -1,0 +1,15 @@
+class Eins {
+	int test() {
+		write(Zwei.a);	// Lesen funktioniert	
+		Zwei.a=1;	// Exception
+		return(1);
+	}
+}
+
+class Zwei {
+	int a=2;
+}
+
+void main() {
+	Eins.test();
+}

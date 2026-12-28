@@ -1,0 +1,9 @@
+#include <stdconst.floyd>
+
+
+
+void main() {
+  setPlayer(spieler);
+  spieler.moveto(RaumA);
+  rad.moveto(RaumA);
+}

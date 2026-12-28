@@ -1,0 +1,52 @@
+#include <stdconst.floyd>
+#include <stdlist.floyd>
+#include <stdobject.floyd>
+#include <stdcreature.floyd>
+#include <stdroom.floyd>
+#include <stditem.floyd>
+#include <stdexit.floyd>
+#include <stderror.floyd>
+
+#define A_ALTEREGO 100 
+verb("alter ego",A_ALTEREGO,0); 
+
+class abstract spieler:stdcreature {
+	int onAction(int action) {
+		object alter; 
+		switch(action) {
+      		case(A_ALTEREGO); 
+				alter=(player==jekyll) ? hyde : jekyll; 
+				write("Du schlüpfst jetzt in die Haut von <~der alter>^"); 
+				setPlayer(alter); 
+				return(1); 
+			default; 
+				return(super.onAction(action)); 
+		}
+	}
+}
+
+class jekyll:spieler {
+	setShort("$Dr. Jekyll, $Jekyll"); 
+}
+
+class hyde:spieler {
+	setShort("$Mr. Hyde,$Hyde"); 
+}
+
+class tasche:stditem {
+	setShort("-Tasche");
+	with(container,openable,closeable);
+	moveto(RaumA);
+}
+
+class RaumA:stdroom { 	
+	setShort("A"); 
+}  
+
+void main() {
+ 	setPlayer(hyde);
+  	hyde.moveto(RaumA);
+ 	jekyll.moveto(RaumA);
+  	hyde.moveto(RaumA);  
+}
+

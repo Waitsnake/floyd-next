@@ -1,0 +1,37 @@
+
+int counter = 1;
+
+class abstract Person {
+
+  int alter=3;
+  string persname;
+  int groesse;
+  object vater;
+  object mutter;
+
+}
+
+class Mutter : Person {
+
+  int kinderzahl=0;
+  string ehestand="ledig";
+  
+  void writeProp(){
+    write("Mutter: "+alter);
+    alter = alter+1;
+    write("^Mutter: "+alter);
+    write("^Global: "+counter);
+    counter = counter+1;
+    write("^Global: "+counter);
+    ehestand="verheiratet";
+//    halt(1);
+//    break;
+  }
+  
+   
+}
+
+void main(){
+  player=Mutter;
+  player.writeProp();
+}
