@@ -379,6 +379,7 @@ pub struct Interpreter {
     parser_first: Option<String>,
     parser_second: Option<String>,
     noun: Option<String>,
+    topic: String,
     registered_daemons: Vec<String>,
     registered_timers: Vec<(String, i32)>,
     /// Halt mode requested by the current action. Floyd uses three modes:
@@ -422,6 +423,7 @@ impl Interpreter {
             parser_first: None,
             parser_second: None,
             noun: None,
+            topic: String::new(),
             registered_daemons: Vec::new(),
             registered_timers: Vec::new(),
             halt_mode: None,
@@ -553,8 +555,27 @@ impl Interpreter {
             if command.is_empty() {
                 continue;
             }
-            self.input_words = legacy_input_words(command);
+            // A leading object followed by a comma addresses an NPC. The
+            // remaining text is parsed as the order, for example
+            // `robot,n` means that the robot receives the north command.
+            self.actor = self.player.clone();
+            let action_command = if let Some((address, order)) = command.split_once(',') {
+                let address = address.trim();
+                if let Some((object, _)) = self.resolve_command_object(address, "#noun") {
+                    self.actor = Some(object);
+                    order.trim()
+                } else {
+                    command
+                }
+            } else {
+                command
+            };
+            self.input_words = legacy_input_words(action_command);
             self.input_word_index = 0;
+            self.topic = action_command
+                .split_once(char::is_whitespace)
+                .map(|(_, rest)| rest.trim().to_string())
+                .unwrap_or_default();
             // `halt(3)` only applies to the current turn. The original
             // interpreter clears this flag when it starts parsing the next
             // command.
@@ -564,10 +585,10 @@ impl Interpreter {
             }
             let action_result = (|| -> Result<(), ExecError> {
                 // Quit commands take precedence over broad noun patterns such as #noun.
-                if matches!(command.trim().to_lowercase().as_str(), "q" | "quit") {
+                if matches!(action_command.trim().to_lowercase().as_str(), "q" | "quit") {
                     return Err(ExecError::Quit);
                 }
-                match self.match_verb(command) {
+                match self.match_verb(action_command) {
                     Some(parsed) => {
                         self.update_game_time();
                         let world_order: Vec<String> = self
@@ -923,6 +944,18 @@ impl Interpreter {
                         aliases.push((full.clone(), name_index as i32));
                     }
                     if let Some((_, noun)) = alias.split_once('*') {
+                        if let Some((adjective, _)) = alias.split_once('*') {
+                            let adjective = adjective.trim().to_lowercase();
+                            let noun = noun.trim().to_lowercase();
+                            if !adjective.is_empty() && !noun.is_empty() {
+                                for ending in ["e", "es", "en", "em", "er"] {
+                                    aliases.push((
+                                        format!("{adjective}{ending} {noun}"),
+                                        name_index as i32,
+                                    ));
+                                }
+                            }
+                        }
                         let noun = noun.trim().to_lowercase();
                         if !noun.is_empty() {
                             aliases.push((noun.clone(), name_index as i32));
@@ -1427,6 +1460,9 @@ impl Interpreter {
                 }
                 if n == "title" {
                     return Ok(Value::String(self.title.clone()));
+                }
+                if n == "topic" {
+                    return Ok(Value::String(self.topic.clone()));
                 }
                 if n == "player" {
                     return match self.player.clone() {
@@ -2204,6 +2240,8 @@ impl Interpreter {
                             | "pnoun"
                             | "pluralInside"
                             | "name"
+                            | "isfirst"
+                            | "issecond"
                             | "used"
                             | "items"
                             | "objectsInside"
@@ -2211,7 +2249,8 @@ impl Interpreter {
                             | "stopDaemon"
                             | "startTimer"
                             | "stopTimer"
-                    ) {
+                    ) && !(name == "objectsInside" && !values.is_empty())
+                    {
                         let class = self.current_class.clone().ok_or_else(|| {
                             ExecError::Runtime(format!("{name}(): kein aktuelles Weltobjekt"))
                         })?;
@@ -2399,6 +2438,7 @@ impl Interpreter {
             && !noun.chars().skip(1).any(char::is_uppercase)
             && !noun.ends_with('n')
             && !noun.ends_with("ling")
+            && !noun.ends_with("er")
             && !(noun.ends_with('e')
                 && noun
                     .chars()
@@ -2844,6 +2884,19 @@ impl Interpreter {
         name: &str,
         args: Vec<Value>,
     ) -> Result<Value, ExecError> {
+        if name == "isfirst" || name == "issecond" {
+            if !args.is_empty() {
+                return Err(ExecError::Runtime(format!(
+                    "{name}(): keine Argumente erwartet"
+                )));
+            }
+            let expected = if name == "isfirst" {
+                self.parser_first.as_deref()
+            } else {
+                self.parser_second.as_deref()
+            };
+            return Ok(Value::Int((expected == Some(class)) as i32));
+        }
         if name == "startDaemon" || name == "stopDaemon" {
             if !args.is_empty() {
                 return Err(ExecError::Runtime(format!(
@@ -3197,6 +3250,29 @@ impl Interpreter {
             let points = as_int(args[0].clone())?;
             self.scores = self.scores.saturating_add(points);
             return Ok(Value::Void);
+        }
+        if name == "objectsInside" {
+            if args.len() != 1 {
+                return Err(ExecError::Runtime(
+                    "objectsInside(): genau ein Objekt-Argument erwartet".into(),
+                ));
+            }
+            let container = self.object_class(args[0].clone())?;
+            let player = self.player.clone();
+            let count = self
+                .class_locations
+                .iter()
+                .filter(|(child, parent)| {
+                    parent.as_deref() == Some(container.as_str())
+                        && !self
+                            .class_attributes
+                            .get(*child)
+                            .map(|attributes| attributes.contains("hidden"))
+                            .unwrap_or(false)
+                        && player.as_deref() != Some(child.as_str())
+                })
+                .count();
+            return Ok(Value::Int(i32::try_from(count).unwrap_or(i32::MAX)));
         }
         if name == "random" {
             if args.len() != 1 {
@@ -3639,6 +3715,28 @@ mod tests {
         let program = parse(&tokens).unwrap();
         Interpreter::new().run(&program)
     }
+    fn expand_scripted_input(script: &str) -> String {
+        let mut expanded = String::new();
+        for line in script.lines() {
+            let trimmed = line.trim();
+            if let Some(repetition) = trimmed.strip_prefix("@repeat ") {
+                let (command, count) = repetition
+                    .rsplit_once(' ')
+                    .expect("@repeat requires a command and a count");
+                let count = count
+                    .parse::<usize>()
+                    .expect("@repeat count must be a non-negative integer");
+                for _ in 0..count {
+                    expanded.push_str(command);
+                    expanded.push('\n');
+                }
+            } else {
+                expanded.push_str(line);
+                expanded.push('\n');
+            }
+        }
+        expanded
+    }
     #[test]
     fn legacy_game_clock_settime_time_and_day_are_available() {
         let src = r#"void main(){setTime(420,1);write(time(),"/",day());}"#;
@@ -3836,6 +3934,72 @@ mod tests {
             .run_interactive(&program, &mut input, &mut output, false)
             .unwrap();
         assert!(String::from_utf8(output).unwrap().contains("Item."));
+    }
+    #[test]
+    fn nebelmond_original_scripted_smoke_transcript() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut preprocessor = crate::preprocessor::Preprocessor::new();
+        preprocessor.add_include_dir(root.join("stdlib/current"));
+        let expanded = preprocessor
+            .process_file(root.join("examples/original/nebelmond.floyd"))
+            .expect("nebelmond must preprocess");
+        let tokens = crate::lexer::lex(&expanded.source).expect("nebelmond must lex");
+        let program = crate::parser::parse(&tokens).expect("nebelmond must parse");
+        let input = expand_scripted_input(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/nebelmond.smoke.in"
+        )));
+        let mut input = std::io::Cursor::new(input.into_bytes());
+        let mut output = Vec::new();
+        Interpreter::new()
+            .run_interactive(&program, &mut input, &mut output, false)
+            .expect("nebelmond smoke transcript must run");
+        let output = String::from_utf8(output).expect("interpreter output must be UTF-8");
+        for expected in include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/nebelmond.smoke.expect"
+        ))
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        {
+            assert!(
+                output.contains(expected),
+                "nebelmond output is missing {expected:?}\noutput:\n{output}"
+            );
+        }
+    }
+    #[test]
+    fn nebelmond_original_scripted_full_transcript() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut preprocessor = crate::preprocessor::Preprocessor::new();
+        preprocessor.add_include_dir(root.join("stdlib/current"));
+        let expanded = preprocessor
+            .process_file(root.join("examples/original/nebelmond.floyd"))
+            .expect("nebelmond must preprocess");
+        let tokens = crate::lexer::lex(&expanded.source).expect("nebelmond must lex");
+        let program = crate::parser::parse(&tokens).expect("nebelmond must parse");
+        let input = expand_scripted_input(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/nebelmond.full.in"
+        )));
+        let mut input = std::io::Cursor::new(input.into_bytes());
+        let mut output = Vec::new();
+        Interpreter::new()
+            .run_interactive(&program, &mut input, &mut output, false)
+            .expect("nebelmond full transcript must run");
+        let output = String::from_utf8(output).expect("interpreter output must be UTF-8");
+        for expected in include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/nebelmond.full.expect"
+        ))
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        {
+            assert!(
+                output.contains(expected),
+                "nebelmond full output is missing {expected:?}\noutput:\n{output}"
+            );
+        }
     }
     #[test]
     fn timer_fires_timeout_after_the_requested_number_of_valid_turns() {
@@ -4256,6 +4420,11 @@ mod tests {
     fn get_short_applies_german_case_and_article() {
         let src="class lion { setShort(\"+Loewe\"); } void main(){write(lion.getShort(0,1),\"|\",lion.getShort(1,2),\"|\",lion.getShort(3,1));}";
         assert_eq!(execute(src).unwrap(), "der Loewe|einen Loewen|dem Loewe");
+    }
+    #[test]
+    fn accusative_does_not_add_n_to_masculine_er_nouns() {
+        let src = r#"class ship { setShort("+Späher"); } void main(){write(ship.getShort(1,1));}"#;
+        assert_eq!(execute(src).unwrap(), "den Späher");
     }
     #[test]
     fn accusative_does_not_add_n_to_masculine_ling_nouns() {

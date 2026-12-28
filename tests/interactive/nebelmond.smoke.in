@@ -1,0 +1,15 @@
+x
+tippe 289 474 330
+drücke taste
+drücke rote
+s
+betrete rettungskapsel
+schließe luke
+ziehe hebel
+@repeat warte 5
+verlasse rettungskapsel
+x
+i
+orte
+version
+:q
