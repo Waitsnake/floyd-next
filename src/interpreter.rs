@@ -4184,6 +4184,39 @@ mod tests {
         }
     }
     #[test]
+    fn download_original_scripted_full_transcript() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut preprocessor = crate::preprocessor::Preprocessor::new();
+        preprocessor.add_include_dir(root.join("stdlib/current"));
+        let expanded = preprocessor
+            .process_file(root.join("examples/original/download.floyd"))
+            .expect("download must preprocess");
+        let tokens = crate::lexer::lex(&expanded.source).expect("download must lex");
+        let program = crate::parser::parse(&tokens).expect("download must parse");
+        let input = expand_scripted_input(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/download.full.in"
+        )));
+        let mut input = std::io::Cursor::new(input.into_bytes());
+        let mut output = Vec::new();
+        Interpreter::new()
+            .run_interactive(&program, &mut input, &mut output, false)
+            .expect("download full transcript must run");
+        let output = String::from_utf8(output).expect("interpreter output must be UTF-8");
+        for expected in include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/download.full.expect"
+        ))
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        {
+            assert!(
+                output.contains(expected),
+                "download full output is missing {expected:?}\noutput:\n{output}"
+            );
+        }
+    }
+    #[test]
     fn timer_fires_timeout_after_the_requested_number_of_valid_turns() {
         let src = r#"verb("warte",91,1); class player { int onAction(int a){return(1);} } class bomb { int fired=0; void init(){startTimer(2);} void timeout(){fired=1;} } void main(){setPlayer(player);}"#;
         let tokens = lex(src).unwrap();
