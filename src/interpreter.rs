@@ -380,6 +380,7 @@ pub struct Interpreter {
     parser_second: Option<String>,
     noun: Option<String>,
     topic: String,
+    quote: String,
     registered_daemons: Vec<String>,
     registered_timers: Vec<(String, i32)>,
     /// Halt mode requested by the current action. Floyd uses three modes:
@@ -424,6 +425,7 @@ impl Interpreter {
             parser_second: None,
             noun: None,
             topic: String::new(),
+            quote: String::new(),
             registered_daemons: Vec::new(),
             registered_timers: Vec::new(),
             halt_mode: None,
@@ -576,6 +578,7 @@ impl Interpreter {
                 .split_once(char::is_whitespace)
                 .map(|(_, rest)| rest.trim().to_string())
                 .unwrap_or_default();
+            self.quote = quoted_input_text(action_command).unwrap_or_default();
             // `halt(3)` only applies to the current turn. The original
             // interpreter clears this flag when it starts parsing the next
             // command.
@@ -1463,6 +1466,9 @@ impl Interpreter {
                 }
                 if n == "topic" {
                     return Ok(Value::String(self.topic.clone()));
+                }
+                if n == "quote" {
+                    return Ok(Value::String(self.quote.clone()));
                 }
                 if n == "player" {
                     return match self.player.clone() {
@@ -2897,6 +2903,24 @@ impl Interpreter {
             };
             return Ok(Value::Int((expected == Some(class)) as i32));
         }
+        if name == "setShort" || name == "setLong" {
+            if args.len() != 1 {
+                return Err(ExecError::Runtime(format!(
+                    "{name}(): genau ein String-Argument erwartet"
+                )));
+            }
+            let value = match args.into_iter().next().unwrap() {
+                Value::String(s) => s,
+                _ => return Err(ExecError::Runtime(format!("{name}(): String erwartet"))),
+            };
+            if name == "setShort" {
+                self.class_short_names.insert(class.to_string(), value);
+            } else {
+                self.class_long_descriptions
+                    .insert(class.to_string(), value);
+            }
+            return Ok(Value::Void);
+        }
         if name == "startDaemon" || name == "stopDaemon" {
             if !args.is_empty() {
                 return Err(ExecError::Runtime(format!(
@@ -3628,6 +3652,13 @@ fn normalize_string_literal(input: &str) -> String {
 /// Spaces and the punctuation delimiters `?` and `!` separate words. Commas
 /// remain visible to the legacy word iterator, while quoted passages are
 /// returned as one token including their quotation marks.
+fn quoted_input_text(input: &str) -> Option<String> {
+    let start = input.find('"')?;
+    let rest = &input[start + 1..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
 fn legacy_input_words(input: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut current = String::new();
@@ -4002,6 +4033,39 @@ mod tests {
         }
     }
     #[test]
+    fn jashpur_original_scripted_full_transcript() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut preprocessor = crate::preprocessor::Preprocessor::new();
+        preprocessor.add_include_dir(root.join("stdlib/current"));
+        let expanded = preprocessor
+            .process_file(root.join("examples/original/jashpur.floyd"))
+            .expect("jashpur must preprocess");
+        let tokens = crate::lexer::lex(&expanded.source).expect("jashpur must lex");
+        let program = crate::parser::parse(&tokens).expect("jashpur must parse");
+        let input = expand_scripted_input(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/jashpur.full.in"
+        )));
+        let mut input = std::io::Cursor::new(input.into_bytes());
+        let mut output = Vec::new();
+        Interpreter::new()
+            .run_interactive(&program, &mut input, &mut output, false)
+            .expect("jashpur full transcript must run");
+        let output = String::from_utf8(output).expect("interpreter output must be UTF-8");
+        for expected in include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/jashpur.full.expect"
+        ))
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        {
+            assert!(
+                output.contains(expected),
+                "jashpur full output is missing {expected:?}\noutput:\n{output}"
+            );
+        }
+    }
+    #[test]
     fn timer_fires_timeout_after_the_requested_number_of_valid_turns() {
         let src = r#"verb("warte",91,1); class player { int onAction(int a){return(1);} } class bomb { int fired=0; void init(){startTimer(2);} void timeout(){fired=1;} } void main(){setPlayer(player);}"#;
         let tokens = lex(src).unwrap();
@@ -4276,6 +4340,15 @@ mod tests {
         assert_eq!(execute(src).unwrap(), "Ein Raum.\n");
     }
 
+    #[test]
+    fn explicit_object_set_short_updates_that_object() {
+        let src = r#"
+            class room { void rename() { item.setShort("+Becher"); } }
+            class item { setShort("+Glas"); }
+            void main() { room.rename(); write(item.getShort(0, 0)); }
+        "#;
+        assert_eq!(execute(src).unwrap(), "Becher");
+    }
     #[test]
     fn get_short_is_available_as_world_object_method() {
         let src = "class lion { setShort(\"+Loewe\"); } void main(){write(lion.getShort(0,1));}";

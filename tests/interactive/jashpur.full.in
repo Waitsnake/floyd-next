@@ -1,0 +1,50 @@
+gib rupie fakir
+x fakir
+@repeat warte 2
+x fakir
+@repeat warte 2
+x fakir
+@repeat warte 2
+nimm zeitung
+lies zeitung
+lies zeitung
+lies zeitung
+w
+steige auf elefant
+@repeat warte 4
+n
+o
+w
+h
+n
+öffne kästchen
+nimm medaillon
+u medaillon
+s
+s
+u bücherschrank
+lies bücher
+lies bücher
+u tigerkopf
+nimm schlüssel
+öffne schublade
+nimm brief
+lies brief
+nimm buch
+lies buch
+nimm teedose
+n
+r
+s
+o
+w
+n
+o
+@repeat warte 20
+zeige glas babur
+folge babur
+u boden
+hebe boden hoch
+streue pulver in loch
+r
+hoch
