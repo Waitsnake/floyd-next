@@ -4217,6 +4217,86 @@ mod tests {
         }
     }
     #[test]
+    fn cloak_original_scripted_full_transcript() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut preprocessor = crate::preprocessor::Preprocessor::new();
+        preprocessor.add_include_dir(root.join("stdlib/current"));
+        let expanded = preprocessor
+            .process_file(root.join("examples/original/cloak.floyd"))
+            .expect("cloak must preprocess");
+        let tokens = crate::lexer::lex(&expanded.source).expect("cloak must lex");
+        let program = crate::parser::parse(&tokens).expect("cloak must parse");
+        let input = expand_scripted_input(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/cloak.full.in"
+        )));
+        let mut input = std::io::Cursor::new(input.into_bytes());
+        let mut output = Vec::new();
+        Interpreter::new()
+            .run_interactive(&program, &mut input, &mut output, false)
+            .expect("cloak full transcript must run");
+        let output = String::from_utf8(output).expect("interpreter output must be UTF-8");
+        for expected in include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/interactive/cloak.full.expect"
+        ))
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        {
+            assert!(
+                output.contains(expected),
+                "cloak full output is missing {expected:?}\noutput:\n{output}"
+            );
+        }
+    }
+    #[test]
+    fn zwenkauer_forst_optional_scripted_full_transcript() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut preprocessor = crate::preprocessor::Preprocessor::new();
+        preprocessor.add_include_dir(root.join("stdlib/current"));
+        let expanded = preprocessor
+            .process_file(root.join("examples/zwenkauer_forst.floyd"))
+            .expect("Zwenkauer Forst must preprocess");
+        let tokens = crate::lexer::lex(&expanded.source).expect("Zwenkauer Forst must lex");
+        let program = crate::parser::parse(&tokens).expect("Zwenkauer Forst must parse");
+
+        let input_path = root.join("tests/interactive/zwenkauer_forst.full.in");
+        let expect_path = root.join("tests/interactive/zwenkauer_forst.full.expect");
+        let input = std::fs::read_to_string(&input_path);
+        let expected = std::fs::read_to_string(&expect_path);
+        match (input, expected) {
+            (Err(_), Err(_)) => return,
+            (Ok(_), Err(error)) => panic!(
+                "{} exists but {} could not be read: {error}",
+                input_path.display(),
+                expect_path.display()
+            ),
+            (Err(error), Ok(_)) => panic!(
+                "{} exists but {} could not be read: {error}",
+                expect_path.display(),
+                input_path.display()
+            ),
+            (Ok(input), Ok(expected)) => {
+                let input = expand_scripted_input(&input);
+                let mut input = std::io::Cursor::new(input.into_bytes());
+                let mut output = Vec::new();
+                Interpreter::new()
+                    .run_interactive(&program, &mut input, &mut output, false)
+                    .expect("Zwenkauer Forst full transcript must run");
+                let output = String::from_utf8(output).expect("interpreter output must be UTF-8");
+                for expected in expected
+                    .lines()
+                    .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+                {
+                    assert!(
+                        output.contains(expected),
+                        "Zwenkauer Forst output is missing {expected:?}\noutput:\n{output}"
+                    );
+                }
+            }
+        }
+    }
+    #[test]
     fn timer_fires_timeout_after_the_requested_number_of_valid_turns() {
         let src = r#"verb("warte",91,1); class player { int onAction(int a){return(1);} } class bomb { int fired=0; void init(){startTimer(2);} void timeout(){fired=1;} } void main(){setPlayer(player);}"#;
         let tokens = lex(src).unwrap();
