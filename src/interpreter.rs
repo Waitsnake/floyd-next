@@ -10,7 +10,17 @@ use crate::{
 use std::{
     collections::{HashMap, HashSet},
     io::{BufRead, Read, Write},
+    path::PathBuf,
 };
+
+enum OutputChunk {
+    Text(String),
+    Image(PathBuf),
+    LegacyImage {
+        sidecar: Option<PathBuf>,
+        index: i32,
+    },
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExecError {
@@ -360,7 +370,10 @@ fn confirm_interrupt<R: Read, W: Write>(input: &mut R, output: &mut W) -> Result
 pub struct Interpreter {
     env: Environment,
     functions: Vec<(String, Vec<(String, String)>, Node)>,
-    output: String,
+    output: Vec<OutputChunk>,
+    image_mode: crate::terminal::ImageMode,
+    image_root: Option<PathBuf>,
+    image_sidecar: Option<PathBuf>,
     steps: usize,
     classes: Option<ClassRegistry>,
     class_fields: HashMap<String, HashMap<String, Value>>,
@@ -405,7 +418,10 @@ impl Interpreter {
         Self {
             env: Environment::new(),
             functions: Vec::new(),
-            output: String::new(),
+            output: Vec::new(),
+            image_mode: crate::terminal::ImageMode::Auto,
+            image_root: None,
+            image_sidecar: None,
             steps: 0,
             classes: None,
             class_fields: HashMap::new(),
@@ -498,7 +514,14 @@ impl Interpreter {
         if self.functions.iter().any(|f| f.0 == "main") {
             self.call_function("main", Vec::new())?;
         }
-        Ok(self.output)
+        Ok(self
+            .output
+            .into_iter()
+            .filter_map(|chunk| match chunk {
+                OutputChunk::Text(text) => Some(text),
+                OutputChunk::Image(_) | OutputChunk::LegacyImage { .. } => None,
+            })
+            .collect())
     }
     /// Runs a Floyd adventure as an interactive terminal session. The existing
     /// `run` API remains a non-interactive mode for tests and tooling.
@@ -530,6 +553,21 @@ impl Interpreter {
         ansi: bool,
     ) -> Result<(), ExecError> {
         self.run_interactive_mode(program, input, output, ansi, true)
+    }
+    /// Select how `showImage("...")` is rendered by the terminal frontend.
+    pub fn with_image_mode(mut self, image_mode: crate::terminal::ImageMode) -> Self {
+        self.image_mode = image_mode;
+        self
+    }
+    /// Resolve relative image paths against the game's source directory.
+    pub fn with_image_root(mut self, image_root: impl Into<PathBuf>) -> Self {
+        self.image_root = Some(image_root.into());
+        self
+    }
+    /// Select the historical JavaFloyd `.images` sidecar.
+    pub fn with_image_sidecar(mut self, image_sidecar: impl Into<PathBuf>) -> Self {
+        self.image_sidecar = Some(image_sidecar.into());
+        self
     }
     fn run_interactive_mode<R: BufRead, W: Write>(
         mut self,
@@ -716,7 +754,7 @@ impl Interpreter {
                                     self.actor.clone().or_else(|| self.player.clone())
                                 {
                                     if !self.dispatch_action_to(&actor, parsed.verb.action)? {
-                                        self.output.push_str("Das geht leider nicht.^");
+                                        self.push_text("Das geht leider nicht.^");
                                     }
                                 }
                             }
@@ -725,7 +763,7 @@ impl Interpreter {
                             self.run_daemons_and_timers()?;
                         }
                     }
-                    None => self.output.push_str("Das verstehe ich nicht.^"),
+                    None => self.push_text("Das verstehe ich nicht.^"),
                 }
                 Ok(())
             })();
@@ -1109,10 +1147,69 @@ impl Interpreter {
     }
     fn flush_output<W: Write>(&mut self, output: &mut W, ansi: bool) -> Result<(), ExecError> {
         let pending = std::mem::take(&mut self.output);
-        let rendered = crate::terminal::render(&pending, ansi);
-        write!(output, "{rendered}")
-            .and_then(|_| output.flush())
+        for chunk in pending {
+            match chunk {
+                OutputChunk::Text(text) => {
+                    let rendered = crate::terminal::render(&text, ansi);
+                    write!(output, "{rendered}").map_err(|e| {
+                        ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
+                    })?;
+                }
+                OutputChunk::Image(path) => {
+                    let path = if path.is_relative() {
+                        self.image_root
+                            .as_ref()
+                            .map(|root| root.join(&path))
+                            .unwrap_or(path)
+                    } else {
+                        path
+                    };
+                    match crate::terminal::render_image(&path, self.image_mode) {
+                        Ok(bytes) => output.write_all(&bytes),
+                        Err(error) => write!(
+                            output,
+                            "[Bild konnte nicht dargestellt werden: {} ({error})]\n",
+                            path.display()
+                        ),
+                    }
+                    .map_err(|e| {
+                        ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
+                    })?;
+                }
+                OutputChunk::LegacyImage { sidecar, index } => {
+                    let result = sidecar
+                        .as_deref()
+                        .ok_or_else(|| {
+                            std::io::Error::new(
+                                std::io::ErrorKind::NotFound,
+                                "keine .images-Datei für showImage() konfiguriert",
+                            )
+                        })
+                        .and_then(|sidecar| {
+                            crate::terminal::render_legacy_image(sidecar, index, self.image_mode)
+                        });
+                    match result {
+                        Ok(bytes) => output.write_all(&bytes),
+                        Err(error) => write!(
+                            output,
+                            "[Bild {index} konnte nicht dargestellt werden: {error}]\n"
+                        ),
+                    }
+                    .map_err(|e| {
+                        ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
+                    })?;
+                }
+            }
+        }
+        output
+            .flush()
             .map_err(|e| ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}")))
+    }
+    fn push_text(&mut self, text: impl Into<String>) {
+        self.output.push(OutputChunk::Text(text.into()));
+    }
+    fn push_image(&mut self, path: impl Into<PathBuf>) {
+        self.output.push(OutputChunk::Image(path.into()));
     }
     fn tick(&mut self) -> Result<(), ExecError> {
         self.steps += 1;
@@ -2193,7 +2290,7 @@ impl Interpreter {
                         Ok(Value::Void)
                     } else if name == "write" {
                         for v in values {
-                            self.output.push_str(&display(&v));
+                            self.push_text(display(&v));
                         }
                         Ok(Value::Void)
                     } else if name == "halt" {
@@ -3230,7 +3327,8 @@ impl Interpreter {
     }
     fn call_function(&mut self, name: &str, args: Vec<Value>) -> Result<Value, ExecError> {
         // Legacy terminal/UI helpers. In non-interactive audit mode they degrade
-        // safely; the terminal frontend can later provide real key/menu/image UI.
+        // safely; image requests are kept as ordered output events for the
+        // selected frontend.
         if name == "firstWord" {
             if !args.is_empty() {
                 return Err(ExecError::Runtime(
@@ -3341,10 +3439,30 @@ impl Interpreter {
         if name == "showImage" {
             if args.len() != 1 {
                 return Err(ExecError::Runtime(
-                    "showImage(): genau eine Bildnummer erwartet".into(),
+                    "showImage(): genau einen Bildpfad oder eine Bildnummer erwartet".into(),
                 ));
             }
-            let _ = as_int(args[0].clone())?;
+            match &args[0] {
+                Value::String(path) if !path.trim().is_empty() => {
+                    self.push_image(path.clone());
+                }
+                Value::String(_) => {
+                    return Err(ExecError::Runtime(
+                        "showImage(): der Bildpfad darf nicht leer sein".into(),
+                    ));
+                }
+                Value::Int(index) => {
+                    self.output.push(OutputChunk::LegacyImage {
+                        sidecar: self.image_sidecar.clone(),
+                        index: *index,
+                    });
+                }
+                _ => {
+                    return Err(ExecError::Runtime(
+                        "showImage(): String oder Ganzzahl erwartet".into(),
+                    ));
+                }
+            }
             return Ok(Value::Void);
         }
         if name == "box" {
@@ -3354,7 +3472,7 @@ impl Interpreter {
                 ));
             }
             if let Value::String(text) = &args[0] {
-                self.output.push_str(text);
+                self.push_text(text);
             } else {
                 return Err(ExecError::Runtime("box(): String erwartet".into()));
             }
@@ -4092,6 +4210,22 @@ mod tests {
         let src =
             r#"void main(){box("Hinweis^");showImage(1);getKey();write(menu(1,"Menü^A^B"));}"#;
         assert_eq!(execute(src).unwrap(), "Hinweis\n0");
+    }
+    #[test]
+    fn show_image_path_is_kept_between_text_output_events() {
+        let src = r#"void main(){write("vor");showImage("bild.png");write("nach");}"#;
+        let tokens = lex(src).unwrap();
+        let program = parse(&tokens).unwrap();
+        let mut game = Interpreter::new();
+        game.initialize_program(&program).unwrap();
+        assert!(matches!(
+            &game.output[..],
+            [
+                OutputChunk::Text(before),
+                OutputChunk::Image(path),
+                OutputChunk::Text(after)
+            ] if before == "vor" && path == &PathBuf::from("bild.png") && after == "nach"
+        ));
     }
     #[test]
     fn legacy_list_initializers_create_typed_arrays() {

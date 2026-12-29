@@ -14,7 +14,7 @@ use std::{env, fs, process};
 
 /// Print the command-line interface supported by the development interpreter.
 fn usage() {
-    eprintln!("Floyd Next — Rust interpreter (development build)\n\nUsage:\n  floyd lex <file.floyd>\n  floyd preprocess <file.floyd>\n  floyd check <file.floyd>\n  floyd parse <file.floyd>\n  floyd run <file.floyd>\n  floyd audit <directory>\n  floyd inspect <file.floydc|file.floyds>\n  floyd analyze <file.floydc|file.floyds>\n  floyd tags [category]\n  floyd tag <three-letter-code>\n  floyd decode <file.floydc|file.floyds> [output.txt]\n  floyd version");
+    eprintln!("Floyd Next — Rust interpreter (development build)\n\nUsage:\n  floyd lex <file.floyd>\n  floyd preprocess <file.floyd>\n  floyd check <file.floyd>\n  floyd parse <file.floyd>\n  floyd run <file.floyd> [--images=auto|never|iterm|sixel]\n  floyd audit <directory>\n  floyd inspect <file.floydc|file.floyds>\n  floyd analyze <file.floydc|file.floyds>\n  floyd tags [category]\n  floyd tag <three-letter-code>\n  floyd decode <file.floydc|file.floyds> [output.txt]\n  floyd version");
 }
 
 /// Read a source file and terminate with a user-facing diagnostic on failure.
@@ -354,6 +354,18 @@ fn main() {
                 usage();
                 process::exit(2);
             };
+            let image_mode = args
+                .get(3)
+                .map(|value| value.strip_prefix("--images=").unwrap_or(value))
+                .map(terminal::ImageMode::from_cli);
+            let image_mode = match image_mode {
+                Some(Some(mode)) => mode,
+                Some(None) => {
+                    eprintln!("Unbekannter Bildmodus. Erlaubt sind: auto, never, iterm, sixel");
+                    process::exit(2);
+                }
+                None => terminal::ImageMode::Auto,
+            };
             if path.to_ascii_lowercase().ends_with(".floydc")
                 || path.to_ascii_lowercase().ends_with(".floyds")
             {
@@ -394,12 +406,20 @@ fn main() {
             let stdout = std::io::stdout();
             let mut input = stdin.lock();
             let mut output = stdout.lock();
-            match interpreter::Interpreter::new().run_interactive_terminal(
-                &program,
-                &mut input,
-                &mut output,
-                std::io::stdout().is_terminal(),
-            ) {
+            match interpreter::Interpreter::new()
+                .with_image_mode(image_mode)
+                .with_image_root(
+                    std::path::Path::new(path)
+                        .parent()
+                        .unwrap_or_else(|| std::path::Path::new(".")),
+                )
+                .with_image_sidecar(std::path::Path::new(path).with_extension("images"))
+                .run_interactive_terminal(
+                    &program,
+                    &mut input,
+                    &mut output,
+                    std::io::stdout().is_terminal(),
+                ) {
                 Ok(()) => {}
                 Err(e) => {
                     eprintln!("Laufzeitfehler: {e}");

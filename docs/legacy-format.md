@@ -103,3 +103,52 @@ The exact Zwenkauer Forst source is included as
 all eight includes, lexing, and parsing. The `.old` suffix is treated only as a
 historical filename; its original authoring purpose cannot be proven from the
 file contents alone.
+
+## Historische Grafikdateien von JavaFloyd
+
+Die JavaFloyd-Dokumentation 3.4 beschreibt `showImage(int)` als echtes
+Runtime-Feature. Die Bilder waren jedoch **nicht Bestandteil von `.floydc`**.
+Sie lagen in einer separaten Datei neben dem Spiel:
+
+```text
+spiel.floydc
+spiel.images
+```
+
+Der in `extra_docu/decompiled_javafloyd` erhaltene Code bestätigt diesen
+Mechanismus:
+
+- `FloydUI.openFloydFile()` erzeugt `new ImageFile(gamefilename)`.
+- `ImageFile(String)` entfernt die letzte Dateiendung und lädt
+  `<basename>.images`.
+- Die Datei enthält eine serialisierte Java-`Vector<ImageIcon>`.
+- `ShowImage.eval()` wertet die Ganzzahl aus und ruft
+  `IFloydUI.addImage(imageNo)` auf.
+- `FloydUI.addImage()` fügt das Bild an der aktuellen Text-Cursorposition in
+  das Swing-Textfeld ein.
+
+Das Manual 3.4 beschreibt den Autorenworkflow:
+
+1. Über **Optionen → Grafik kopieren** mehrere PNG-Dateien auswählen.
+2. JavaFloyd erzeugt `neu.images`.
+3. Die Datei in den Namen des Spiels umbenennen, beispielsweise
+   `nebelmond.images`, und neben die Spieldatei legen.
+4. JavaFloyd gibt für die Auswahl Konstanten aus, etwa:
+
+   ```floyd
+   #define AGENT 0
+   #define BABELFISH 1
+   ```
+
+5. Das Spiel verwendet anschließend `showImage(AGENT)`.
+
+Die Bildnummern sind dabei die nullbasierten Positionen der ausgewählten PNGs.
+Eine fehlende oder nicht lesbare `.images`-Datei führt im dekompilierten
+JavaFloyd beim Anzeigen praktisch zu keiner Ausgabe.
+
+Die gefundene `extra_docu/jashpur.floydc` enthält keine Bilddaten und keinen
+`showImage`-Aufruf. Eine optionale `jashpur.images`-Datei wäre davon unabhängig.
+Floyd Next lädt das historische Format inzwischen für numerische Aufrufe wie
+`showImage(0)` und rendert die enthaltenen Pixel über die konfigurierten
+Terminalprotokolle. Zusätzlich bleibt der portable Pfadaufruf
+`showImage("assets/bild.png")` verfügbar.

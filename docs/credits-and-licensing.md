@@ -27,7 +27,7 @@ The Floyd 3.2 handbook states:
 This project records that statement as historical reference material. The
 handbook remains the authoritative source for the wording and context of the
 original Floyd distribution terms. A copy of the handbook is included in this
-repository as [`floyd-dokumentation-v3.2.pdf`](floyd-dokumentation-v3.2.pdf).
+repository as [`floyd_dokumentation_v3.4.pdf`](floyd_dokumentation_v3.4.pdf).
 
 ## Acknowledgement
 
