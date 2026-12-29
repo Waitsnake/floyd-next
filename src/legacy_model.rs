@@ -5,7 +5,9 @@
 //! global function headers. Compiled statement bodies and runtime object state
 //! are deliberately left opaque until their tagged element formats are mapped.
 
+use crate::legacy_code::{ClassBody, CodeCursor, FunctionBody, ReferenceTables, ResolvedReference};
 use crate::legacy_format::{parse_class_record, ClassRecord, LegacyFileKind, LegacyHeader};
+use crate::legacy_runtime::LegacyExecutor;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionHeader {
@@ -36,6 +38,190 @@ pub struct LegacyModelMetadata {
     pub global_functions: Vec<FunctionHeader>,
     pub body_start_line: usize,
     pub remaining_lines: usize,
+}
+
+#[derive(Debug)]
+pub struct LegacyProgram {
+    pub metadata: LegacyModelMetadata,
+    pub classes: Vec<ClassBody>,
+    pub global_functions: Vec<FunctionBody>,
+    pub references: ReferenceTables,
+    pub body_cursor_position: usize,
+}
+
+impl LegacyProgram {
+    /// Create an executor sharing this program's resolved reference tables.
+    pub fn executor(&self) -> LegacyExecutor<'_> {
+        let mut executor = LegacyExecutor::new(&self.references);
+        executor
+            .declare_groups(&self.metadata.global_variable_groups)
+            .expect("globale Legacy-Variablenmetadaten müssen konsistent sein");
+        executor.set_class_bases(
+            self.metadata
+                .classes
+                .iter()
+                .map(|class| class.class.base_index)
+                .collect(),
+        );
+        executor.install_class_objects(&self.references.classes);
+        let mut function_id = 0;
+        for (class_id, class) in self.classes.iter().enumerate() {
+            for function in &class.functions {
+                executor.register_method(
+                    class_id as i32,
+                    function.name.clone(),
+                    function.statements.clone(),
+                    function.parameter_ids.clone(),
+                    function.variable_groups.clone(),
+                );
+                executor.register_function_with_id_and_groups(
+                    function_id,
+                    function.name.clone(),
+                    function.statements.clone(),
+                    function.parameter_ids.clone(),
+                    function.variable_groups.clone(),
+                );
+                function_id += 1;
+            }
+        }
+        for function in &self.global_functions {
+            executor.register_function_with_id_and_groups(
+                function_id,
+                function.name.clone(),
+                function.statements.clone(),
+                function.parameter_ids.clone(),
+                function.variable_groups.clone(),
+            );
+            function_id += 1;
+        }
+        executor
+    }
+
+    /// Execute the decoded global `main()` function.
+    ///
+    /// The returned executor retains output, world state and runtime variables
+    /// so callers can inspect or continue the legacy execution.
+    #[allow(dead_code)]
+    pub fn run_main(
+        &self,
+    ) -> Result<LegacyExecutor<'_>, crate::legacy_runtime::LegacyRuntimeError> {
+        let mut executor = self.executor();
+        executor.execute_named_function("main", Vec::new())?;
+        Ok(executor)
+    }
+
+    /// Parse the complete decoded `.floydc` code body, not only its metadata.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let metadata = LegacyModelMetadata::parse(text)?;
+        let body = text
+            .lines()
+            .skip(metadata.body_start_line.saturating_sub(1))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut cursor = CodeCursor::new(&body);
+        let mut classes = Vec::with_capacity(metadata.classes.len());
+        for expected in &metadata.classes {
+            let class = cursor.read_class_body().map_err(|error| {
+                format!(
+                    "Klasse {:?} konnte strukturell nicht dekodiert werden: {error}",
+                    expected.class.name
+                )
+            })?;
+            if class.name != expected.class.name {
+                return Err(format!(
+                    "Klassenkörper {:?}, erwartet {:?}",
+                    class.name, expected.class.name
+                ));
+            }
+            classes.push(class);
+        }
+        let global_count = cursor
+            .read_line()?
+            .parse::<usize>()
+            .map_err(|error| format!("ungültige Anzahl globaler Funktionen: {error}"))?;
+        if global_count != metadata.global_functions.len() {
+            return Err(format!(
+                "globale Funktionsanzahl {global_count}, Metadaten nennen {}",
+                metadata.global_functions.len()
+            ));
+        }
+        let mut global_functions = Vec::with_capacity(global_count);
+        for _ in 0..global_count {
+            global_functions.push(cursor.read_function_body()?);
+        }
+
+        let mut variables = Vec::new();
+        let mut add_variables = |groups: &[Vec<String>]| {
+            for group in groups {
+                variables.extend(group.iter().filter(|name| !name.starts_with('#')).cloned());
+            }
+        };
+        add_variables(&metadata.global_variable_groups);
+        for class in &metadata.classes {
+            add_variables(&class.variable_groups);
+        }
+        for class in &classes {
+            for function in &class.functions {
+                add_variables(&function.variable_groups);
+            }
+        }
+        for function in &global_functions {
+            add_variables(&function.variable_groups);
+        }
+        let references = ReferenceTables {
+            variables,
+            classes: metadata
+                .classes
+                .iter()
+                .map(|class| class.class.name.clone())
+                .collect(),
+            functions: metadata
+                .classes
+                .iter()
+                .flat_map(|class| class.functions.iter().map(|function| function.name.clone()))
+                .chain(
+                    metadata
+                        .global_functions
+                        .iter()
+                        .map(|function| function.name.clone()),
+                )
+                .collect(),
+        };
+        Ok(Self {
+            metadata,
+            classes,
+            global_functions,
+            references,
+            body_cursor_position: cursor.position(),
+        })
+    }
+
+    pub fn resolved_references(&self) -> Vec<ResolvedReference> {
+        let mut result = Vec::new();
+        for class in &self.classes {
+            for function in &class.functions {
+                for id in &function.parameter_ids {
+                    result.push(ResolvedReference {
+                        kind: 'V',
+                        id: *id,
+                        name: self.references.variables.get(*id as usize).cloned(),
+                    });
+                }
+                result.extend(self.references.resolve_nodes(&function.statements));
+            }
+        }
+        for function in &self.global_functions {
+            for id in &function.parameter_ids {
+                result.push(ResolvedReference {
+                    kind: 'V',
+                    id: *id,
+                    name: self.references.variables.get(*id as usize).cloned(),
+                });
+            }
+            result.extend(self.references.resolve_nodes(&function.statements));
+        }
+        result
+    }
 }
 
 struct Cursor<'a> {

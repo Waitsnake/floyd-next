@@ -1,7 +1,9 @@
 mod interpreter;
+mod legacy_code;
 mod legacy_crypto;
 mod legacy_format;
 mod legacy_model;
+pub mod legacy_runtime;
 mod legacy_tags;
 mod lexer;
 mod object_model;
@@ -14,7 +16,7 @@ use std::{env, fs, process};
 
 /// Print the command-line interface supported by the development interpreter.
 fn usage() {
-    eprintln!("Floyd Next — Rust interpreter (development build)\n\nUsage:\n  floyd lex <file.floyd>\n  floyd preprocess <file.floyd>\n  floyd check <file.floyd>\n  floyd parse <file.floyd>\n  floyd run <file.floyd> [--images=auto|never|iterm|sixel]\n  floyd audit <directory>\n  floyd inspect <file.floydc|file.floyds>\n  floyd analyze <file.floydc|file.floyds>\n  floyd tags [category]\n  floyd tag <three-letter-code>\n  floyd decode <file.floydc|file.floyds> [output.txt]\n  floyd version");
+    eprintln!("Floyd Next — Rust interpreter (development build)\n\nUsage:\n  floyd lex <file.floyd>\n  floyd preprocess <file.floyd>\n  floyd check <file.floyd>\n  floyd parse <file.floyd>\n  floyd run <file.floyd> [--images=auto|never|iterm|sixel]\n  floyd audit <directory>\n  floyd inspect <file.floydc|file.floyds>\n  floyd analyze <file.floydc|file.floyds>\n  floyd dump-code <file.floydc|file.floyds>\n  floyd tags [category]\n  floyd tag <three-letter-code>\n  floyd decode <file.floydc|file.floyds> [output.txt]\n  floyd version");
 }
 
 /// Read a source file and terminate with a user-facing diagnostic on failure.
@@ -39,7 +41,7 @@ fn main() {
     match args.get(1).map(String::as_str) {
         // Legacy `.floydc` and `.floyds` files are encrypted serialized models.
         // They must be decoded before their headers or metadata can be read.
-        Some("inspect") | Some("decode") | Some("analyze") => {
+        Some("inspect") | Some("decode") | Some("analyze") | Some("dump-code") => {
             let command = args[1].as_str();
             let Some(path) = args.get(2) else {
                 usage();
@@ -73,6 +75,70 @@ fn main() {
                     output,
                     decoded.len(),
                     decoded.lines().count()
+                );
+            } else if command == "dump-code" {
+                let program = match legacy_model::LegacyProgram::parse(&decoded) {
+                    Ok(program) => program,
+                    Err(error) => {
+                        eprintln!(
+                            "{}: Legacy-Floyd-Programm konnte nicht dekodiert werden: {}",
+                            path, error
+                        );
+                        process::exit(1);
+                    }
+                };
+                let _runtime_bridge = program.executor();
+                println!("Legacy-Codekörper: {path}");
+                for (class_index, class) in program.classes.iter().enumerate() {
+                    println!(
+                        "Klasse {}: {} ({} Funktionen)",
+                        class_index,
+                        class.name,
+                        class.functions.len()
+                    );
+                    println!("  Beschreibung: {}", class.content);
+                    for (function_index, function) in class.functions.iter().enumerate() {
+                        println!(
+                            "  Funktion {}: {} ({} Statements)",
+                            function_index, function.name, function.statement_count
+                        );
+                    }
+                }
+                println!(
+                    "Globale Funktionen im Codekörper: {}",
+                    program.global_functions.len()
+                );
+                for (function_index, function) in program.global_functions.iter().enumerate() {
+                    println!(
+                        "  Globale Funktion {}: {} ({} Statements)",
+                        function_index, function.name, function.statement_count
+                    );
+                }
+                let resolved = program.resolved_references();
+                println!(
+                    "Referenzen: {} aufgelöst, {} ohne Metadaten",
+                    resolved
+                        .iter()
+                        .filter(|reference| reference.name.is_some())
+                        .count(),
+                    resolved
+                        .iter()
+                        .filter(|reference| reference.name.is_none())
+                        .count()
+                );
+                for reference in resolved.iter().take(12) {
+                    println!(
+                        "  {}{} -> {}",
+                        reference.kind,
+                        reference.id,
+                        reference.name.as_deref().unwrap_or("<unbekannt>")
+                    );
+                }
+                println!("Cursorposition: {}", program.body_cursor_position);
+                println!(
+                    "Strukturell dekodierte Klassen: {} / {}",
+                    program.classes.len(),
+                    program.metadata.classes.len()
                 );
             } else if command == "analyze" {
                 let model = match legacy_model::LegacyModelMetadata::parse(&decoded) {
