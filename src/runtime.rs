@@ -4,7 +4,7 @@
 //! It establishes checked storage semantics that later interpreter stages can use.
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RuntimeType {
     Int,
     String,

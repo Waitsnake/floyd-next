@@ -3,7 +3,7 @@
 //! This is intentionally small at first. It establishes the cursor and the
 //! primitive encoding used by JavaFloyd (`TAG`, followed by quoted values).
 
-use crate::legacy_tags::CODE_TAGS;
+use crate::bytecode_tags::CODE_TAGS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CodeNode {
@@ -362,7 +362,7 @@ impl<'a> CodeCursor<'a> {
             .map(|entry| entry.tag)
             .ok_or_else(|| {
                 format!(
-                    "unbekanntes Legacy-Codeelement {:?} an Zeichenposition {}",
+                    "unbekanntes Serialized-Codeelement {:?} an Zeichenposition {}",
                     tag,
                     self.position.saturating_sub(3)
                 )
@@ -890,7 +890,7 @@ impl<'a> CodeCursor<'a> {
         Ok(Some(format!("{marker}{value}")))
     }
 
-    fn read_statement_list(&mut self) -> Result<Vec<CodeNode>, String> {
+    pub(crate) fn read_statement_list(&mut self) -> Result<Vec<CodeNode>, String> {
         let count = self
             .read_line()?
             .parse::<usize>()
@@ -921,7 +921,7 @@ impl<'a> CodeCursor<'a> {
     /// Read one function body after the class/function content marker.
     ///
     /// Function-local variable names and parameter IDs are consumed here even
-    /// though they are not yet resolved to the global legacy variable table.
+    /// though they are not yet resolved to the global serialized variable table.
     pub fn read_function_body(&mut self) -> Result<FunctionBody, String> {
         let name = self.read_line()?;
         let mut variable_counts = [0usize; 6];
@@ -988,7 +988,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_nested_first_legacy_code_element() {
+    fn reads_nested_first_bytecode_element() {
         let mut cursor = CodeCursor::new(r#"ARIVRFV51"IVL16""#);
         assert_eq!(
             cursor.read_node().unwrap(),
@@ -1004,7 +1004,7 @@ mod tests {
     fn rejects_unknown_tags_before_consuming_payload() {
         let mut cursor = CodeCursor::new("???");
         let error = cursor.read_node().unwrap_err();
-        assert!(error.contains("unbekanntes Legacy-Codeelement"));
+        assert!(error.contains("unbekanntes Serialized-Codeelement"));
     }
 
     #[test]

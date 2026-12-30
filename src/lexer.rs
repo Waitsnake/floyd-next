@@ -340,11 +340,11 @@ impl Scanner {
                 continue;
             }
             if c == '"' {
-                // Legacy Floyd does not treat backslashes as quote escapes.
+                // Serialized Floyd does not treat backslashes as quote escapes.
                 self.advance();
                 let mut closed = false;
                 while self.peek() != '\0' {
-                    // In legacy Floyd, backslashes inside strings are ordinary
+                    // In serialized Floyd, backslashes inside strings are ordinary
                     // text/formatting markers. In particular, \" does NOT
                     // escape the quote: the quote still terminates the string.
                     if self.peek() == '"' {
@@ -450,7 +450,7 @@ mod tests {
         assert_eq!(ts.iter().filter(|t| t.kind == Kind::PlusPlus).count(), 1);
     }
     #[test]
-    fn legacy_backslashes_do_not_escape_quotes() {
+    fn serialized_backslashes_do_not_escape_quotes() {
         let source = r#"s="Ich kenne das Wort \"+lastWord+"\ nicht.";"#;
         let ts = lex(source).unwrap();
         assert_eq!(ts.iter().filter(|t| t.kind == Kind::String).count(), 2);

@@ -1,6 +1,6 @@
 # Floyd language notes (working document)
 
-These notes are grounded in the `.floyd` sources bundled from the legacy JavaFloyd archive. They are observations, not a claim that the complete grammar or runtime semantics have been recovered.
+These notes are grounded in the `.floyd` sources bundled from the serialized JavaFloyd archive. They are observations, not a claim that the complete grammar or runtime semantics have been recovered.
 
 ## Observed source constructs
 

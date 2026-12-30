@@ -16,9 +16,9 @@ floyd run game.floyd --images=never
 
 `auto` detects iTerm2 through `TERM_PROGRAM=iTerm.app`. Sixel output currently
 uses the `img2sixel` executable, so it must be installed when `--images=sixel`
-is selected. Legacy numeric calls such as `showImage(1)` load the matching
+is selected. Serialized numeric calls such as `showImage(1)` load the matching
 `<game>.images` sidecar when present. The historical format and its limitations
-are documented in [`docs/legacy-format.md`](docs/legacy-format.md).
+are documented in [`docs/serialized-format.md`](docs/serialized-format.md).
 
 ## Credits and licensing
 

@@ -42,7 +42,7 @@ Individual Floyd games remain the work of their respective authors. The
 `floyd-next` project does not require authors to publish the source code of
 their games.
 
-An author may distribute a game as a compiled `.floydc` file instead of source
+An author may distribute a game as a serialized `.floydc` file instead of source
 code. This is especially appropriate for active mystery caches and other
 adventures where publishing the source could reveal solutions, coordinates, or
 other content that players are meant to discover by playing.

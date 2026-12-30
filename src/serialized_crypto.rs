@@ -1,20 +1,20 @@
-//! Reader for the legacy `.floydc` / `.floyds` encrypted text format.
+//! Reader for the serialized `.floydc` / `.floyds` encrypted text format.
 //! The original Java implementation uses a repeating additive byte key.
-const LEGACY_KEY: &[u8] = b"raimund+oliver";
+const FORMAT_KEY: &[u8] = b"raimund+oliver";
 
-/// Decode the additive byte encoding used by legacy Floyd files.
+/// Decode the additive byte encoding used by serialized Floyd files.
 ///
-/// The returned text is the serialized legacy model, not executable Floyd
+/// The returned text is the serialized serialized model, not executable Floyd
 /// source code.
 pub fn decode(bytes: &[u8]) -> Result<String, String> {
-    if LEGACY_KEY.is_empty() {
-        return Err("interner Fehler: leerer Legacy-Schlüssel".into());
+    if FORMAT_KEY.is_empty() {
+        return Err("interner Fehler: leerer Serialized-Schlüssel".into());
     }
     let decoded: Vec<u8> = bytes
         .iter()
         .enumerate()
         .map(|(index, byte)| {
-            let offset = LEGACY_KEY[index % LEGACY_KEY.len()];
+            let offset = FORMAT_KEY[index % FORMAT_KEY.len()];
             byte.wrapping_sub(offset)
         })
         .collect();
@@ -27,8 +27,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn decodes_javafloyd_legacy_header() {
-        // Header bytes from a legacy `.floydc` resource.
+    fn decodes_javafloyd_serialized_header() {
+        // Header bytes from a serialized `.floydc` resource.
         let encrypted = [
             163, 107, 155, 157, 166, 160, 148, 92, 161, 158, 115, 221, 198, 223, 215, 107, 155,
             157, 168, 166,

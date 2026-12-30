@@ -1,4 +1,4 @@
-//! Preprocessor for the legacy Floyd source format.
+//! Preprocessor for the serialized Floyd source format.
 //! Supports #include, #define, #ifdef, #ifndef, #else and #endif.
 use std::{
     collections::HashMap,
@@ -24,7 +24,7 @@ pub fn read_floyd_source(path: impl AsRef<Path>) -> std::io::Result<String> {
             .chunks_exact(2)
             .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
             .collect();
-        // A few legacy files end with a lone low byte (typically the final
+        // A few serialized files end with a lone low byte (typically the final
         // ASCII brace) because the final UTF-16LE NUL byte was omitted.
         if bytes[2..].len() % 2 == 1 {
             units.push(bytes[bytes.len() - 1] as u16);

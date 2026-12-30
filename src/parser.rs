@@ -1,5 +1,5 @@
 //! Recursive-descent parser for the common Floyd statement and expression syntax.
-//! This is an incremental parser: unknown legacy constructs produce a location-aware
+//! This is an incremental parser: unknown serialized constructs produce a location-aware
 //! error rather than being silently accepted.
 use crate::lexer::{Kind, Token};
 
@@ -197,7 +197,7 @@ impl<'a> Parser<'a> {
         let mut items = Vec::new();
         while !self.at(&Kind::Eof) {
             // Some archived Floyd adventures contain one redundant closing
-            // brace after a complete top-level class. Legacy Floyd tolerated
+            // brace after a complete top-level class. Serialized Floyd tolerated
             // this in source projects; accept it only at program scope.
             if self.eat(&Kind::RBrace) {
                 continue;
@@ -216,7 +216,7 @@ impl<'a> Parser<'a> {
                 self.advance();
             }
             let name = self.identifier()?;
-            // Legacy Floyd supports single inheritance: class child:parent { ... }
+            // Serialized Floyd supports single inheritance: class child:parent { ... }
             let base = if self.eat(&Kind::Colon) {
                 Some(self.identifier()?)
             } else {
@@ -279,7 +279,7 @@ impl<'a> Parser<'a> {
         let mut current_name = name;
         loop {
             let array_size = if self.eat(&Kind::LBracket) {
-                // Dynamic arrays in legacy Floyd are declared with empty
+                // Dynamic arrays in serialized Floyd are declared with empty
                 // brackets (e.g. `string parts[];`). Represent their initial
                 // capacity as zero; assignment may later replace the array.
                 let size = if self.at(&Kind::RBracket) {
@@ -619,7 +619,7 @@ mod tests {
         assert_eq!(p.items.len(), 2);
     }
     #[test]
-    fn parses_legacy_switch_case_syntax() {
+    fn parses_serialized_switch_case_syntax() {
         let src = "int f(int x) { switch(x) { case(1); return(1); default; return(0); } }";
         assert!(parse(&lex(src).unwrap()).is_ok());
     }
@@ -653,7 +653,7 @@ mod tests {
         }
     }
     #[test]
-    fn parses_legacy_multiple_and_array_declarations() {
+    fn parses_serialized_multiple_and_array_declarations() {
         let src = "void main() { int a,b; int werte[3]=(1,2,3); string x=\"a\", y; }";
         assert!(parse(&lex(src).unwrap()).is_ok());
     }

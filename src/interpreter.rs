@@ -16,7 +16,7 @@ use std::{
 enum OutputChunk {
     Text(String),
     Image(PathBuf),
-    LegacyImage {
+    ImageData {
         sidecar: Option<PathBuf>,
         index: i32,
     },
@@ -69,7 +69,7 @@ struct ParsedCommand {
 
 /// Read one command in terminal raw mode, supporting history navigation and editing.
 /// Non-terminal input keeps the ordinary line-oriented path above.
-fn read_interactive_line<R: BufRead, W: Write>(
+pub(crate) fn read_interactive_line<R: BufRead, W: Write>(
     input: &mut R,
     output: &mut W,
     history: &mut Vec<String>,
@@ -81,9 +81,13 @@ fn read_interactive_line<R: BufRead, W: Write>(
             .and_then(|_| output.flush())
             .map_err(|e| ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}")))?;
         line.clear();
-        return input
+        let read = input
             .read_line(line)
-            .map_err(|e| ExecError::Runtime(format!("Eingabe fehlgeschlagen: {e}")));
+            .map_err(|e| ExecError::Runtime(format!("Eingabe fehlgeschlagen: {e}")))?;
+        if line.contains('\u{3}') {
+            return request_quit(line, output);
+        }
+        return Ok(read);
     }
     use std::{
         fs::OpenOptions,
@@ -193,9 +197,7 @@ fn read_interactive_line<R: BufRead, W: Write>(
                     }
                 }
                 0x03 => {
-                    if confirm_interrupt(&mut tty, output)? {
-                        return Ok(usize::MAX);
-                    }
+                    return request_quit(line, output);
                 }
                 0x7f | 0x08 => {
                     if cursor > 0 {
@@ -324,40 +326,279 @@ fn read_interactive_line<R: BufRead, W: Write>(
     result
 }
 
-/// Ask before leaving after Ctrl+C. The terminal is in raw mode here, so
-/// SIGINT is disabled and the control byte reaches this function instead.
-fn confirm_interrupt<R: Read, W: Write>(input: &mut R, output: &mut W) -> Result<bool, ExecError> {
-    write!(
-        output,
-        "\r\nWollen Sie wirklich beenden? j = ja / n = nein\n> "
-    )
-    .and_then(|_| output.flush())
-    .map_err(|e| ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}")))?;
-    loop {
-        let mut byte = [0u8; 1];
-        if input
-            .read(&mut byte)
-            .map_err(|e| ExecError::Runtime(format!("Eingabe fehlgeschlagen: {e}")))?
-            == 0
-        {
-            return Ok(true);
+pub(crate) fn read_menu_selection<R: BufRead, W: Write>(
+    input: &mut R,
+    output: &mut W,
+    entries: &[String],
+    use_terminal: bool,
+) -> Result<Option<usize>, ExecError> {
+    if !use_terminal {
+        let mut line = String::new();
+        input
+            .read_line(&mut line)
+            .map_err(|error| ExecError::Runtime(format!("Menüeingabe fehlgeschlagen: {error}")))?;
+        return Ok(line
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .and_then(|value| value.checked_sub(1))
+            .filter(|value| *value < entries.len()));
+    }
+
+    use std::{
+        fs::OpenOptions,
+        io::Read,
+        process::{Command, Stdio},
+    };
+    writeln!(output, "(ESC = zurück  ENTER = Auswahl)").ok();
+    for (index, entry) in entries.iter().enumerate() {
+        if index == 0 {
+            writeln!(output, "\x1b[1m> {}\x1b[0m", entry).ok();
+        } else {
+            writeln!(output, "  {}", entry).ok();
         }
-        match byte[0].to_ascii_lowercase() {
-            b'j' => {
-                writeln!(output).and_then(|_| output.flush()).map_err(|e| {
-                    ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
-                })?;
-                return Ok(true);
+    }
+    output.flush().ok();
+    let mut tty = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/tty")
+        .map_err(|error| {
+            ExecError::Runtime(format!("Terminal konnte nicht geöffnet werden: {error}"))
+        })?;
+    let stty = ["stty", "/bin/stty", "/usr/bin/stty"]
+        .iter()
+        .copied()
+        .find(|candidate| {
+            Command::new(candidate)
+                .arg("-g")
+                .stdin(
+                    tty.try_clone()
+                        .ok()
+                        .map(Stdio::from)
+                        .unwrap_or(Stdio::null()),
+                )
+                .output()
+                .map(|result| result.status.success())
+                .unwrap_or(false)
+        })
+        .unwrap_or("stty");
+    let saved = Command::new(stty)
+        .arg("-g")
+        .stdin(Stdio::from(
+            tty.try_clone()
+                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+        ))
+        .output()
+        .map_err(|error| ExecError::Runtime(error.to_string()))?;
+    let saved = String::from_utf8_lossy(&saved.stdout).trim().to_owned();
+    Command::new(stty)
+        .args(["-echo", "-icanon", "-isig", "min", "1", "time", "0"])
+        .stdin(Stdio::from(
+            tty.try_clone()
+                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+        ))
+        .status()
+        .map_err(|error| ExecError::Runtime(error.to_string()))?;
+
+    let result = (|| -> Result<Option<usize>, ExecError> {
+        let mut selected = 0usize;
+        loop {
+            let mut byte = [0u8; 1];
+            if tty
+                .read(&mut byte)
+                .map_err(|error| ExecError::Runtime(error.to_string()))?
+                == 0
+            {
+                return Ok(None);
             }
-            b'n' => {
-                writeln!(output).and_then(|_| output.flush()).map_err(|e| {
-                    ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
-                })?;
-                return Ok(false);
+            match byte[0] {
+                27 => {
+                    let _ = Command::new(stty)
+                        .args(["min", "0", "time", "1"])
+                        .stdin(Stdio::from(
+                            tty.try_clone()
+                                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+                        ))
+                        .status();
+                    let mut sequence = [0u8; 2];
+                    if tty.read(&mut sequence[..1]).unwrap_or(0) == 0 {
+                        let _ = Command::new(stty)
+                            .args(["min", "1", "time", "0"])
+                            .stdin(Stdio::from(
+                                tty.try_clone()
+                                    .map_err(|error| ExecError::Runtime(error.to_string()))?,
+                            ))
+                            .status();
+                        return Ok(None);
+                    }
+                    if sequence[0] != b'[' {
+                        let _ = Command::new(stty)
+                            .args(["min", "1", "time", "0"])
+                            .stdin(Stdio::from(
+                                tty.try_clone()
+                                    .map_err(|error| ExecError::Runtime(error.to_string()))?,
+                            ))
+                            .status();
+                        return Ok(None);
+                    }
+                    if tty.read(&mut sequence[1..]).unwrap_or(0) == 0 {
+                        let _ = Command::new(stty)
+                            .args(["min", "1", "time", "0"])
+                            .stdin(Stdio::from(
+                                tty.try_clone()
+                                    .map_err(|error| ExecError::Runtime(error.to_string()))?,
+                            ))
+                            .status();
+                        return Ok(None);
+                    }
+                    let _ = Command::new(stty)
+                        .args(["min", "1", "time", "0"])
+                        .stdin(Stdio::from(
+                            tty.try_clone()
+                                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+                        ))
+                        .status();
+                    if sequence == [91, 65] {
+                        selected = if selected == 0 {
+                            entries.len().saturating_sub(1)
+                        } else {
+                            selected - 1
+                        };
+                    } else if sequence == [91, 66] {
+                        selected = if selected + 1 >= entries.len() {
+                            0
+                        } else {
+                            selected + 1
+                        };
+                    }
+                }
+                b'\r' | b'\n' => return Ok(Some(selected)),
+                _ => {}
             }
-            b'\r' | b'\n' => {}
+            write!(output, "\x1b[{}A", entries.len()).ok();
+            for (index, entry) in entries.iter().enumerate() {
+                write!(output, "\x1b[2K\r").ok();
+                if index == selected {
+                    write!(output, "\x1b[1m> {}\x1b[0m", entry).ok();
+                } else {
+                    write!(output, "  {}", entry).ok();
+                }
+                if index + 1 < entries.len() {
+                    writeln!(output).ok();
+                }
+            }
+            writeln!(output).ok();
+            output.flush().ok();
+        }
+    })();
+    let _ = Command::new(stty)
+        .arg(saved)
+        .stdin(Stdio::from(
+            tty.try_clone()
+                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+        ))
+        .status();
+    result
+}
+
+pub(crate) fn read_space_pause<R: BufRead, W: Write>(
+    input: &mut R,
+    _output: &mut W,
+    use_terminal: bool,
+) -> Result<(), ExecError> {
+    if !use_terminal {
+        let mut line = String::new();
+        input.read_line(&mut line).map_err(|error| {
+            ExecError::Runtime(format!("Tasteneingabe fehlgeschlagen: {error}"))
+        })?;
+        return Ok(());
+    }
+
+    use std::{
+        fs::OpenOptions,
+        io::Read,
+        process::{Command, Stdio},
+    };
+    let mut tty = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/tty")
+        .map_err(|error| {
+            ExecError::Runtime(format!("Terminal konnte nicht geöffnet werden: {error}"))
+        })?;
+    let stty = "stty";
+    let saved = Command::new(stty)
+        .arg("-g")
+        .stdin(Stdio::from(
+            tty.try_clone()
+                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+        ))
+        .output()
+        .map_err(|error| ExecError::Runtime(error.to_string()))?;
+    let saved = String::from_utf8_lossy(&saved.stdout).trim().to_owned();
+    Command::new(stty)
+        .args(["-echo", "-icanon", "-isig", "min", "1", "time", "0"])
+        .stdin(Stdio::from(
+            tty.try_clone()
+                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+        ))
+        .status()
+        .map_err(|error| ExecError::Runtime(error.to_string()))?;
+    let mut byte = [0u8; 1];
+    let result = tty
+        .read_exact(&mut byte)
+        .map_err(|error| ExecError::Runtime(error.to_string()));
+    let _ = Command::new(stty)
+        .arg(saved)
+        .stdin(Stdio::from(
+            tty.try_clone()
+                .map_err(|error| ExecError::Runtime(error.to_string()))?,
+        ))
+        .status();
+    result
+}
+
+/// Ctrl-C requests exactly the same frontend action as typing q. The caller
+/// displays the common end menu after the terminal mode has been restored.
+fn request_quit<W: Write>(line: &mut String, output: &mut W) -> Result<usize, ExecError> {
+    line.clear();
+    line.push('q');
+    writeln!(output)
+        .and_then(|_| output.flush())
+        .map_err(|e| ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}")))?;
+    Ok(line.len() + 1)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GameEndChoice {
+    Continue,
+    Restart,
+    Exit,
+}
+
+pub(crate) fn read_game_end_choice<R: BufRead, W: Write>(
+    input: &mut R,
+    output: &mut W,
+    use_terminal_editor: bool,
+) -> Result<GameEndChoice, ExecError> {
+    writeln!(output, "W = weiterspielen, N = neues Spiel, E = Ende")
+        .and_then(|_| output.flush())
+        .map_err(|e| ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}")))?;
+    let mut history = Vec::new();
+    let mut line = String::new();
+    loop {
+        let read =
+            read_interactive_line(input, output, &mut history, &mut line, use_terminal_editor)?;
+        if read == 0 || read == usize::MAX {
+            return Ok(GameEndChoice::Exit);
+        }
+        match line.trim().to_lowercase().as_str() {
+            "w" | "weiter" | "weiterspielen" => return Ok(GameEndChoice::Continue),
+            "n" | "nein" | "neues spiel" => return Ok(GameEndChoice::Restart),
+            "e" | "ende" | "q" | "quit" | ":q" => return Ok(GameEndChoice::Exit),
             _ => {
-                write!(output, "Bitte j oder n eingeben.\n> ")
+                writeln!(output, "Bitte W, N oder E eingeben.")
                     .and_then(|_| output.flush())
                     .map_err(|e| {
                         ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
@@ -519,7 +760,7 @@ impl Interpreter {
             .into_iter()
             .filter_map(|chunk| match chunk {
                 OutputChunk::Text(text) => Some(text),
-                OutputChunk::Image(_) | OutputChunk::LegacyImage { .. } => None,
+                OutputChunk::Image(_) | OutputChunk::ImageData { .. } => None,
             })
             .collect())
     }
@@ -577,7 +818,7 @@ impl Interpreter {
         ansi: bool,
         use_terminal_editor: bool,
     ) -> Result<(), ExecError> {
-        // Each input turn follows the legacy order:
+        // Each input turn follows the serialized order:
         // parse command -> action hooks -> action dispatch -> events.
         self.initialize_program(program)?;
         self.flush_output(output, ansi)?;
@@ -610,7 +851,7 @@ impl Interpreter {
             } else {
                 command
             };
-            self.input_words = legacy_input_words(action_command);
+            self.input_words = input_words(action_command);
             self.input_word_index = 0;
             self.topic = action_command
                 .split_once(char::is_whitespace)
@@ -777,39 +1018,14 @@ impl Interpreter {
                 Ok(()) => self.flush_output(output, ansi)?,
                 Err(ExecError::Quit) => {
                     self.flush_output(output, ansi)?;
-                    writeln!(output, "W = weiterspielen, N = neues Spiel, E = Ende")
-                        .and_then(|_| output.flush())
-                        .map_err(|e| {
-                            ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
-                        })?;
-                    let mut choice = String::new();
-                    let read = read_interactive_line(
-                        input,
-                        output,
-                        &mut history,
-                        &mut choice,
-                        use_terminal_editor,
-                    )?;
-                    if read == 0 || read == usize::MAX {
-                        break;
-                    }
-                    match choice.trim().to_lowercase().as_str() {
-                        "n" | "nein" | "neues spiel" => {
+                    match read_game_end_choice(input, output, use_terminal_editor)? {
+                        GameEndChoice::Restart => {
                             self = Interpreter::new();
                             self.initialize_program(program)?;
                             self.flush_output(output, ansi)?;
                         }
-                        "w" | "weiter" | "weiterspielen" => {}
-                        "e" => break,
-                        _ => {
-                            writeln!(output, "Bitte W, N oder E eingeben.")
-                                .and_then(|_| output.flush())
-                                .map_err(|e| {
-                                    ExecError::Runtime(format!(
-                                        "Terminalausgabe fehlgeschlagen: {e}"
-                                    ))
-                                })?;
-                        }
+                        GameEndChoice::Continue => {}
+                        GameEndChoice::Exit => break,
                     }
                 }
                 Err(error) => return Err(error),
@@ -819,7 +1035,7 @@ impl Interpreter {
     }
     fn update_game_time(&mut self) {
         // Positive rates advance clock minutes. Negative rates implement the
-        // legacy turn-based mode using clock_turn as a sub-counter.
+        // serialized turn-based mode using clock_turn as a sub-counter.
         let previous = self.clock_minute;
         self.clock_minute += 1;
         if self.clock_rate < 0 {
@@ -839,7 +1055,7 @@ impl Interpreter {
     fn run_daemons_and_timers(&mut self) -> Result<(), ExecError> {
         // Daemons run after each completed action in registration order.
         // Timers decrement once per action and are removed before callbacks,
-        // making them one-shot events in the legacy runtime.
+        // making them one-shot events in the serialized runtime.
         let daemons = self.registered_daemons.clone();
         for object in daemons {
             if self
@@ -906,7 +1122,7 @@ impl Interpreter {
                     let kind = *token;
                     let next_literal = pattern.get(pi + 1).copied();
                     let mut found = None;
-                    // Longest matching noun phrase wins, as in the legacy parser's greedy name lookup.
+                    // Longest matching noun phrase wins, as in the serialized parser's greedy name lookup.
                     for end in (pos + 1..=words.len()).rev() {
                         let phrase = words[pos..end].join(" ");
                         if let Some((object, name_index)) =
@@ -1176,7 +1392,7 @@ impl Interpreter {
                         ExecError::Runtime(format!("Terminalausgabe fehlgeschlagen: {e}"))
                     })?;
                 }
-                OutputChunk::LegacyImage { sidecar, index } => {
+                OutputChunk::ImageData { sidecar, index } => {
                     let result = sidecar
                         .as_deref()
                         .ok_or_else(|| {
@@ -1186,7 +1402,7 @@ impl Interpreter {
                             )
                         })
                         .and_then(|sidecar| {
-                            crate::terminal::render_legacy_image(sidecar, index, self.image_mode)
+                            crate::terminal::render_format_image(sidecar, index, self.image_mode)
                         });
                     match result {
                         Ok(bytes) => output.write_all(&bytes),
@@ -1414,7 +1630,7 @@ impl Interpreter {
                     continue;
                 }
             }
-            // Legacy Floyd fetch ignores objects that have no short-name declaration.
+            // Serialized Floyd fetch ignores objects that have no short-name declaration.
             if !self.class_short_names.contains_key(&name) {
                 continue;
             }
@@ -1481,7 +1697,7 @@ impl Interpreter {
     }
     fn switch_statement(&mut self, value: &Expr, body: &Node) -> Result<(), ExecError> {
         // Floyd stores each case as its own statement list. Once a case matches,
-        // execution falls through subsequent cases until break. The legacy runtime
+        // execution falls through subsequent cases until break. The serialized runtime
         // evaluates the default list after the case lists (unless break was raised).
         let selected = self.expression(value)?;
         let nodes = match body {
@@ -3326,7 +3542,7 @@ impl Interpreter {
         result
     }
     fn call_function(&mut self, name: &str, args: Vec<Value>) -> Result<Value, ExecError> {
-        // Legacy terminal/UI helpers. In non-interactive audit mode they degrade
+        // Serialized terminal/UI helpers. In non-interactive audit mode they degrade
         // safely; image requests are kept as ordered output events for the
         // selected frontend.
         if name == "firstWord" {
@@ -3406,7 +3622,7 @@ impl Interpreter {
             if range == 0 {
                 return Ok(Value::Int(0));
             }
-            // Small deterministic xorshift generator. The legacy contract only
+            // Small deterministic xorshift generator. The serialized contract only
             // requires a bounded pseudo-random result;
             // this preserves its public contract (0 <= result < range) without adding
             // an external crate dependency. A later seed API can make games reproducible.
@@ -3452,7 +3668,7 @@ impl Interpreter {
                     ));
                 }
                 Value::Int(index) => {
-                    self.output.push(OutputChunk::LegacyImage {
+                    self.output.push(OutputChunk::ImageData {
                         sidecar: self.image_sidecar.clone(),
                         index: *index,
                     });
@@ -3737,7 +3953,7 @@ fn display(v: &Value) -> String {
 /// Floyd 3.2 uses paired backslashes inside a string as the representation of
 /// a literal double-quoted passage, so `\hilfe\` is displayed as `"hilfe"`.
 /// An unpaired backslash remains unchanged.
-fn normalize_string_literal(input: &str) -> String {
+pub(crate) fn normalize_string_literal(input: &str) -> String {
     let normalized = input.replace("\r\n", "\n").replace('\r', "\n");
     let mut out = String::with_capacity(normalized.len());
     let mut chars = normalized.chars().peekable();
@@ -3768,7 +3984,7 @@ fn normalize_string_literal(input: &str) -> String {
 /// Tokenize an input line according to Floyd's input-word rules for getWord().
 ///
 /// Spaces and the punctuation delimiters `?` and `!` separate words. Commas
-/// remain visible to the legacy word iterator, while quoted passages are
+/// remain visible to the serialized word iterator, while quoted passages are
 /// returned as one token including their quotation marks.
 fn quoted_input_text(input: &str) -> Option<String> {
     let start = input.find('"')?;
@@ -3777,7 +3993,7 @@ fn quoted_input_text(input: &str) -> Option<String> {
     Some(rest[..end].to_string())
 }
 
-fn legacy_input_words(input: &str) -> Vec<String> {
+fn input_words(input: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut current = String::new();
     let mut quoted = false;
@@ -3887,7 +4103,7 @@ mod tests {
         expanded
     }
     #[test]
-    fn legacy_game_clock_settime_time_and_day_are_available() {
+    fn serialized_game_clock_settime_time_and_day_are_available() {
         let src = r#"void main(){setTime(420,1);write(time(),"/",day());}"#;
         assert_eq!(execute(src).unwrap(), "420/0");
     }
@@ -4005,7 +4221,7 @@ mod tests {
             .contains("sprich|hallo|sprich"));
     }
     #[test]
-    fn scores_and_moves_follow_legacy_turn_order() {
+    fn scores_and_moves_follow_serialized_turn_order() {
         let src = r#"
             verb("warte", 94, 0);
             class player {
@@ -4314,12 +4530,12 @@ mod tests {
         );
     }
     #[test]
-    fn legacy_random_returns_values_in_requested_range() {
+    fn serialized_random_returns_values_in_requested_range() {
         let src = r#"void main(){int a;int b;int c;a=random(5);b=random(1);c=random(0);write((a>=0)&&(a<5),b,c);}"#;
         assert_eq!(execute(src).unwrap(), "100");
     }
     #[test]
-    fn legacy_menu_key_box_and_image_helpers_are_safe_in_audit_mode() {
+    fn serialized_menu_key_box_and_image_helpers_are_safe_in_audit_mode() {
         let src =
             r#"void main(){box("Hinweis^");showImage(1);getKey();write(menu(1,"Menü^A^B"));}"#;
         assert_eq!(execute(src).unwrap(), "Hinweis\n0");
@@ -4341,22 +4557,22 @@ mod tests {
         ));
     }
     #[test]
-    fn legacy_list_initializers_create_typed_arrays() {
+    fn serialized_list_initializers_create_typed_arrays() {
         let src = r#"void main(){int n[3]=(5,3,6);string s[2]=("eins","zwei");write(n[1],s[0]);}"#;
         assert_eq!(execute(src).unwrap(), "3eins");
     }
     #[test]
-    fn legacy_player_global_can_be_assigned_and_used_as_receiver() {
+    fn serialized_player_global_can_be_assigned_and_used_as_receiver() {
         let src = r#"class person { int age=3; int getAge(){return(age);} } void main(){player=person;write(player.getAge());}"#;
         assert_eq!(execute(src).unwrap(), "3");
     }
     #[test]
-    fn legacy_title_and_status_line_format_are_available() {
+    fn serialized_title_and_status_line_format_are_available() {
         let src = r#"void main(){title="Abenteuer";StatusLineFormat(3);write(title);}"#;
         assert_eq!(execute(src).unwrap(), "Abenteuer");
     }
     #[test]
-    fn verb_accepts_legacy_two_argument_form() {
+    fn verb_accepts_serialized_two_argument_form() {
         let src = r#"verb("schau",12);void main(){write("ok");}"#;
         let tokens = lex(src).unwrap();
         let program = parse(&tokens).unwrap();
@@ -4383,7 +4599,7 @@ mod tests {
         assert_eq!(execute("void main(){write(serial());}").unwrap(), "000000");
     }
     #[test]
-    fn legacy_string_functions_use_original_argument_order_and_zero_based_positions() {
+    fn serialized_string_functions_use_original_argument_order_and_zero_based_positions() {
         let src = r#"void main(){string s="vier"; string sa[]; write(strlen(s),"/",strstr("ie",s),"/",strrstr("na","Ananas")); sa=split("Das sind vier Wörter"," "); write("/",sizeof(sa),"/",sa[2]);}"#;
         assert_eq!(execute(src).unwrap(), "4/1/3/3/vier");
     }
@@ -4725,7 +4941,7 @@ mod tests {
         assert_eq!(execute(src).unwrap(), "r");
     }
     #[test]
-    fn gender_returns_legacy_shortname_gender_codes() {
+    fn gender_returns_serialized_shortname_gender_codes() {
         let src="class masc { setShort(\"+Mann\"); } class fem { setShort(\"-Frau\"); } class neut { setShort(\"Buch\"); } class name { setShort(\"$Ringo\"); } class plural { setShort(\"&Leute\"); } void main(){write(masc.gender(),fem.gender(),neut.gender(),name.gender(),plural.gender());}";
         assert_eq!(execute(src).unwrap(), "01234");
     }
@@ -4864,7 +5080,7 @@ mod tests {
         assert!(!output.contains("Zwei."));
     }
     #[test]
-    fn halt_rejects_modes_outside_the_legacy_range() {
+    fn halt_rejects_modes_outside_the_serialized_range() {
         let error = execute("void main(){halt(0);}").unwrap_err();
         assert!(error
             .to_string()
@@ -4889,7 +5105,7 @@ mod tests {
         assert!(e.to_string().contains("unbekannte Methode"));
     }
     #[test]
-    fn taking_object_moves_it_to_player_and_uses_legacy_substitutions() {
+    fn taking_object_moves_it_to_player_and_uses_serialized_substitutions() {
         let src = r#"verb("nimm|nehme #noun",11,0); class room {} class player {} class gps { setShort("+eTrex"); with(takeable); int onAction(int action){if(action==11){if(location()!=actor){moveto(actor);write("<Der actor> <trägst trägt> jetzt <den this>.^");}return(1);}return(0);} int carried(){return(location()==player);} } void main(){gps.moveto(room);player.moveto(room);setPlayer(player);}"#;
         let tokens = lex(src).unwrap();
         let program = parse(&tokens).unwrap();
@@ -4904,16 +5120,33 @@ mod tests {
         );
     }
     #[test]
-    fn ctrl_c_confirmation_accepts_yes_and_no() {
-        let mut yes = std::io::Cursor::new(b"j".to_vec());
-        let mut yes_out = Vec::new();
-        assert!(confirm_interrupt(&mut yes, &mut yes_out).unwrap());
-        assert!(String::from_utf8(yes_out)
-            .unwrap()
-            .contains("j = ja / n = nein"));
-        let mut no = std::io::Cursor::new(b"n".to_vec());
-        let mut no_out = Vec::new();
-        assert!(!confirm_interrupt(&mut no, &mut no_out).unwrap());
+    fn ctrl_c_requests_q_without_a_separate_confirmation() {
+        let mut line = "unfinished command".to_owned();
+        let mut output = Vec::new();
+        assert_eq!(request_quit(&mut line, &mut output).unwrap(), 2);
+        assert_eq!(line, "q");
+        assert!(!String::from_utf8(output).unwrap().contains("j = ja"));
+    }
+
+    #[test]
+    fn common_end_menu_accepts_all_three_choices_and_retries_invalid_input() {
+        for (input, expected) in [
+            ("w\n", GameEndChoice::Continue),
+            ("n\n", GameEndChoice::Restart),
+            ("e\n", GameEndChoice::Exit),
+            ("?\nw\n", GameEndChoice::Continue),
+            ("", GameEndChoice::Exit),
+        ] {
+            let mut input = std::io::Cursor::new(input.as_bytes());
+            let mut output = Vec::new();
+            assert_eq!(
+                read_game_end_choice(&mut input, &mut output, false).unwrap(),
+                expected
+            );
+            assert!(String::from_utf8(output)
+                .unwrap()
+                .contains("W = weiterspielen, N = neues Spiel, E = Ende"));
+        }
     }
 
     #[test]

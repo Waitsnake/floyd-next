@@ -1,18 +1,22 @@
+mod bytecode;
+mod bytecode_tags;
+pub mod floyd_runtime;
 mod interpreter;
-mod legacy_code;
-mod legacy_crypto;
-mod legacy_format;
-mod legacy_model;
-pub mod legacy_runtime;
-mod legacy_tags;
 mod lexer;
 mod object_model;
 mod parser;
 pub mod preprocessor;
+mod program;
 mod runtime;
+mod serialized_crypto;
+mod serialized_format;
 mod terminal;
 
-use std::{env, fs, process};
+use std::{
+    env, fs,
+    io::{self, IsTerminal, Write},
+    process,
+};
 
 /// Print the command-line interface supported by the development interpreter.
 fn usage() {
@@ -35,14 +39,32 @@ fn read_source(path: &str) -> String {
 /// Command-line entry point.
 ///
 /// The CLI exposes the individual source pipeline stages as well as execution,
-/// compatibility auditing, and inspection of serialized legacy models.
+/// compatibility auditing, and inspection of serialized serialized models.
 fn main() {
     let args: Vec<String> = env::args().collect();
-    match args.get(1).map(String::as_str) {
-        // Legacy `.floydc` and `.floyds` files are encrypted serialized models.
+    let serialized_run = args.get(1).map(String::as_str) == Some("run")
+        && args
+            .get(2)
+            .map(|path| path.to_ascii_lowercase().ends_with(".floydc"))
+            .unwrap_or(false);
+    let selected_command = if serialized_run {
+        Some("serialized-run")
+    } else {
+        args.get(1).map(String::as_str)
+    };
+    match selected_command {
+        // Serialized `.floydc` and `.floyds` files are encrypted serialized models.
         // They must be decoded before their headers or metadata can be read.
-        Some("inspect") | Some("decode") | Some("analyze") | Some("dump-code") => {
-            let command = args[1].as_str();
+        Some("inspect")
+        | Some("decode")
+        | Some("analyze")
+        | Some("dump-code")
+        | Some("serialized-run") => {
+            let command = if serialized_run {
+                "serialized-run"
+            } else {
+                args[1].as_str()
+            };
             let Some(path) = args.get(2) else {
                 usage();
                 process::exit(2);
@@ -54,7 +76,7 @@ fn main() {
                     process::exit(1);
                 }
             };
-            let decoded = match legacy_crypto::decode(&encrypted) {
+            let decoded = match serialized_crypto::decode(&encrypted) {
                 Ok(text) => text,
                 Err(error) => {
                     eprintln!("{}: {}", path, error);
@@ -76,19 +98,350 @@ fn main() {
                     decoded.len(),
                     decoded.lines().count()
                 );
-            } else if command == "dump-code" {
-                let program = match legacy_model::LegacyProgram::parse(&decoded) {
+            } else if command == "serialized-run" {
+                let program = match program::ProgramModel::parse(&decoded) {
                     Ok(program) => program,
                     Err(error) => {
                         eprintln!(
-                            "{}: Legacy-Floyd-Programm konnte nicht dekodiert werden: {}",
+                            "{}: Serialized-Floyd-Programm konnte nicht dekodiert werden: {}",
+                            path, error
+                        );
+                        process::exit(1);
+                    }
+                };
+                let mut executor = program.executor();
+                let mut ticks = 0usize;
+                let mut expect_path = None;
+                let mut options = args.iter().skip(3).cloned().collect::<Vec<_>>();
+                let scripted_input = options.iter().any(|option| option.starts_with("--input="));
+                if let Some(input_path) = options
+                    .iter()
+                    .find_map(|option| option.strip_prefix("--input="))
+                {
+                    let input = fs::read_to_string(input_path).unwrap_or_else(|error| {
+                        eprintln!("{}: {}", input_path, error);
+                        process::exit(1);
+                    });
+                    options.extend(
+                        input
+                            .lines()
+                            .map(str::trim)
+                            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+                            .map(|line| format!("--{line}")),
+                    );
+                }
+                for option in &options {
+                    if option.starts_with("--input=") {
+                        continue;
+                    } else if let Some(words) = option.strip_prefix("--words=") {
+                        executor.set_input_words(
+                            words
+                                .split(',')
+                                .filter(|word| !word.is_empty())
+                                .map(str::to_owned)
+                                .collect(),
+                        );
+                    } else if let Some(key) = option.strip_prefix("--key=") {
+                        executor.set_key(key);
+                    } else if let Some(menu) = option.strip_prefix("--menu=") {
+                        let selection = menu.parse::<i32>().unwrap_or_else(|_| {
+                            eprintln!("ungültige Menüauswahl: {menu}");
+                            process::exit(2);
+                        });
+                        executor.set_menu_selection(Some(selection));
+                    } else if let Some(value) = option.strip_prefix("--ticks=") {
+                        ticks = value.parse::<usize>().unwrap_or_else(|_| {
+                            eprintln!("ungültige Tick-Anzahl: {value}");
+                            process::exit(2);
+                        });
+                    } else if let Some(path) = option.strip_prefix("--expect=") {
+                        expect_path = Some(path.to_owned());
+                    } else {
+                        eprintln!("unbekannte run-Option: {option}");
+                        process::exit(2);
+                    }
+                }
+                match program.start(&mut executor) {
+                    Ok(result) => {
+                        if !scripted_input && expect_path.is_none() {
+                            let ansi = io::stdout().is_terminal();
+                            let output = interpreter::normalize_string_literal(&executor.output);
+                            print!("{}", terminal::render(&output, ansi));
+                            io::stdout().flush().ok();
+                            let stdin = io::stdin();
+                            let mut input = stdin.lock();
+                            let mut output = io::stdout();
+                            let mut history = Vec::new();
+                            let mut line = String::new();
+                            let use_terminal_editor =
+                                io::stdin().is_terminal() && io::stdout().is_terminal();
+                            let mut show_end_menu = false;
+                            loop {
+                                let read = if show_end_menu {
+                                    show_end_menu = false;
+                                    line.clear();
+                                    line.push('q');
+                                    2
+                                } else {
+                                    interpreter::read_interactive_line(
+                                        &mut input,
+                                        &mut output,
+                                        &mut history,
+                                        &mut line,
+                                        use_terminal_editor,
+                                    )
+                                    .unwrap_or_else(|error| {
+                                        eprintln!("stdin: {error}");
+                                        process::exit(1);
+                                    })
+                                };
+                                if read == 0 || read == usize::MAX {
+                                    break;
+                                }
+                                if matches!(
+                                    line.trim().to_ascii_lowercase().as_str(),
+                                    "q" | "quit" | "ende"
+                                ) {
+                                    match interpreter::read_game_end_choice(
+                                        &mut input,
+                                        &mut output,
+                                        use_terminal_editor,
+                                    )
+                                    .unwrap_or(interpreter::GameEndChoice::Exit)
+                                    {
+                                        interpreter::GameEndChoice::Exit => {
+                                            output.flush().ok();
+                                            break;
+                                        }
+                                        interpreter::GameEndChoice::Restart => {
+                                            executor = program.executor();
+                                            if let Err(error) = program.start(&mut executor) {
+                                                eprintln!(
+                                                        "Neues Spiel konnte nicht gestartet werden: {error}"
+                                                    );
+                                                process::exit(1);
+                                            }
+                                            let restarted = interpreter::normalize_string_literal(
+                                                &executor.output,
+                                            );
+                                            write!(
+                                                output,
+                                                "{}",
+                                                terminal::render(&restarted, ansi)
+                                            )
+                                            .ok();
+                                            output.flush().ok();
+                                        }
+                                        interpreter::GameEndChoice::Continue => {}
+                                    }
+                                    continue;
+                                }
+                                let words = line
+                                    .split_whitespace()
+                                    .map(str::to_owned)
+                                    .collect::<Vec<_>>();
+                                if words.is_empty() {
+                                    continue;
+                                }
+                                executor.set_input_words(words);
+                                let mut before = executor.output.len();
+                                let action = match program.resolve_action(&line, &mut executor) {
+                                    Ok(action) => Some(action),
+                                    Err(error) => {
+                                        writeln!(
+                                            output,
+                                            "{}",
+                                            terminal::render(&error.to_string(), ansi)
+                                        )
+                                        .ok();
+                                        output.flush().ok();
+                                        continue;
+                                    }
+                                };
+                                let mut answer_result = if let Some(action) = action {
+                                    executor.begin_action_replay();
+                                    executor.dispatch_action(action)
+                                } else {
+                                    Err(floyd_runtime::FloydRuntimeError::Runtime(
+                                        "unbekanntes Verb".into(),
+                                    ))
+                                };
+                                let mut replay_output = String::new();
+                                let mut cancelled_menu = false;
+                                let mut root_menu_entries: Option<Vec<String>> = None;
+                                while let Err(floyd_runtime::FloydRuntimeError::MenuRequest {
+                                    entries,
+                                }) = &answer_result
+                                {
+                                    let is_root_menu = root_menu_entries
+                                        .as_ref()
+                                        .map(|root| root == entries)
+                                        .unwrap_or(true);
+                                    if root_menu_entries.is_none() {
+                                        root_menu_entries = Some(entries.clone());
+                                    }
+                                    if executor.output.len() > before {
+                                        let raw = executor.output[before..].to_owned();
+                                        replay_output.push_str(&raw);
+                                        let rendered = interpreter::normalize_string_literal(&raw);
+                                        write!(output, "{}", terminal::render(&rendered, ansi))
+                                            .ok();
+                                        output.flush().ok();
+                                        before = executor.output.len();
+                                        if rendered.contains("[LEERTASTE]") {
+                                            interpreter::read_space_pause(
+                                                &mut input,
+                                                &mut output,
+                                                use_terminal_editor,
+                                            )
+                                            .unwrap_or_else(|error| {
+                                                eprintln!("Tasteneingabe fehlgeschlagen: {error}");
+                                                process::exit(1);
+                                            });
+                                        }
+                                    }
+                                    let entries = entries.clone();
+                                    if !use_terminal_editor {
+                                        writeln!(output, "(ESC = zurück  ENTER = Auswahl)").ok();
+                                        for (index, entry) in entries.iter().enumerate() {
+                                            writeln!(output, " {}  {}", index + 1, entry).ok();
+                                        }
+                                    }
+                                    let selection = interpreter::read_menu_selection(
+                                        &mut input,
+                                        &mut output,
+                                        &entries,
+                                        use_terminal_editor,
+                                    )
+                                    .unwrap_or(None);
+                                    let cancelled = selection.is_none();
+                                    cancelled_menu |= cancelled;
+                                    let selected_value =
+                                        selection.map(|value| value as i32 + 1).unwrap_or(0);
+                                    executor.record_menu_selection(selected_value);
+                                    executor.set_menu_selection(None);
+                                    if let Some(action) = action {
+                                        executor.output.truncate(before);
+                                        executor.begin_action_replay();
+                                        answer_result = executor.dispatch_action(action);
+                                        let generated = executor.output[before..].to_owned();
+                                        if generated.starts_with(&replay_output) {
+                                            executor.output.truncate(before);
+                                            executor
+                                                .output
+                                                .push_str(&generated[replay_output.len()..]);
+                                        }
+                                        if cancelled && !is_root_menu && root_menu_entries.is_some()
+                                        {
+                                            executor.output.truncate(before);
+                                            executor.reset_menu_replay(0);
+                                            answer_result = Err(
+                                                floyd_runtime::FloydRuntimeError::MenuRequest {
+                                                    entries: root_menu_entries
+                                                        .clone()
+                                                        .unwrap_or_default(),
+                                                },
+                                            );
+                                            cancelled_menu = false;
+                                            continue;
+                                        }
+                                    } else {
+                                        break;
+                                    }
+                                }
+                                if cancelled_menu && answer_result.is_ok() {
+                                    executor.output.truncate(before);
+                                    if let Err(error) = executor.redraw_current_room() {
+                                        eprintln!("Ortsausgabe fehlgeschlagen: {error}");
+                                    }
+                                }
+                                executor.clear_action_replay();
+                                show_end_menu = matches!(
+                                    answer_result,
+                                    Err(floyd_runtime::FloydRuntimeError::Quit)
+                                );
+                                if let Err(error) = answer_result {
+                                    if !matches!(
+                                        error,
+                                        floyd_runtime::FloydRuntimeError::Halt(_)
+                                            | floyd_runtime::FloydRuntimeError::Quit
+                                    ) {
+                                        let message = format!("{}\n", error);
+                                        write!(output, "{}", terminal::render(&message, ansi)).ok();
+                                    }
+                                }
+                                if !show_end_menu {
+                                    match executor.run_daemons_and_timers() {
+                                        Ok(()) => {}
+                                        Err(floyd_runtime::FloydRuntimeError::Quit) => {
+                                            show_end_menu = true
+                                        }
+                                        Err(error) => {
+                                            eprintln!(
+                                                "Serialized-Tick brach kontrolliert ab: {error}"
+                                            );
+                                            process::exit(1);
+                                        }
+                                    }
+                                }
+                                let rendered = interpreter::normalize_string_literal(
+                                    &executor.output[before..],
+                                );
+                                write!(output, "{}", terminal::render(&rendered, ansi)).ok();
+                                output.flush().ok();
+                            }
+                            return;
+                        }
+                        for _ in 0..ticks {
+                            if let Err(error) = executor.run_daemons_and_timers() {
+                                eprintln!("Serialized-Tick brach kontrolliert ab: {error}");
+                                process::exit(1);
+                            }
+                        }
+                        println!("Serialized main() beendet: {result:?}");
+                        println!("Ticks ausgeführt: {ticks}");
+                        println!("Ausgabe: {}", executor.output);
+                        println!("Frontend-Ereignisse: {:?}", executor.output_events);
+                        if let Some(expect_path) = expect_path {
+                            let actual = format!(
+                                "result: {result:?}\nticks: {ticks}\noutput: {}\nevents: {:?}\n",
+                                executor.output, executor.output_events
+                            );
+                            let expected =
+                                fs::read_to_string(&expect_path).unwrap_or_else(|error| {
+                                    eprintln!("{}: {}", expect_path, error);
+                                    process::exit(1);
+                                });
+                            if actual != expected {
+                                eprintln!("Transcript stimmt nicht überein: {expect_path}");
+                                eprintln!("Erwartet:\n{expected}");
+                                eprintln!("Tatsächlich:\n{actual}");
+                                process::exit(1);
+                            }
+                            println!("Transcript erfolgreich geprüft: {expect_path}");
+                        }
+                    }
+                    Err(error) => {
+                        eprintln!("Serialized-Spielstart brach kontrolliert ab: {error}");
+                        eprintln!("Registrierte Funktionen: {:?}", executor.function_names());
+                        eprintln!("Ausgabe bis dahin: {}", executor.output);
+                        eprintln!("Frontend-Ereignisse: {:?}", executor.output_events);
+                        process::exit(1);
+                    }
+                }
+            } else if command == "dump-code" {
+                let program = match program::ProgramModel::parse(&decoded) {
+                    Ok(program) => program,
+                    Err(error) => {
+                        eprintln!(
+                            "{}: Serialized-Floyd-Programm konnte nicht dekodiert werden: {}",
                             path, error
                         );
                         process::exit(1);
                     }
                 };
                 let _runtime_bridge = program.executor();
-                println!("Legacy-Codekörper: {path}");
+                println!("Serialized-Codekörper: {path}");
                 for (class_index, class) in program.classes.iter().enumerate() {
                     println!(
                         "Klasse {}: {} ({} Funktionen)",
@@ -141,17 +494,17 @@ fn main() {
                     program.metadata.classes.len()
                 );
             } else if command == "analyze" {
-                let model = match legacy_model::LegacyModelMetadata::parse(&decoded) {
+                let model = match program::ProgramMetadata::parse(&decoded) {
                     Ok(model) => model,
                     Err(error) => {
                         eprintln!(
-                            "{}: Metadaten des Legacy-Floyd-Modells konnten nicht gelesen werden: {}",
+                            "{}: Metadaten des Serialized-Floyd-Modells konnten nicht gelesen werden: {}",
                             path, error
                         );
                         process::exit(1);
                     }
                 };
-                println!("Legacy-Floyd-Modell: {path}");
+                println!("Serialized-Floyd-Modell: {path}");
                 println!(
                     "Dateityp: {} | Serienfeld: {} | Format: {}",
                     model.header.kind.as_str(),
@@ -167,7 +520,7 @@ fn main() {
                 println!("Verben: {}", model.verbs.len());
                 println!("Klassen: {}", model.classes.len());
                 for class in &model.classes {
-                    let vars = legacy_model::LegacyModelMetadata::class_variable_count(class);
+                    let vars = program::ProgramMetadata::class_variable_count(class);
                     println!(
                         "  {} — {} Variablen, {} Funktionen",
                         class.class.name,
@@ -188,14 +541,17 @@ fn main() {
                     model.remaining_lines
                 );
             } else {
-                let header = match legacy_format::LegacyHeader::parse(&decoded) {
+                let header = match serialized_format::SerializedHeader::parse(&decoded) {
                     Ok(header) => header,
                     Err(error) => {
-                        eprintln!("{}: ungültige Legacy-Floyd-Serialisierung: {}", path, error);
+                        eprintln!(
+                            "{}: ungültige Serialized-Floyd-Serialisierung: {}",
+                            path, error
+                        );
                         process::exit(1);
                     }
                 };
-                println!("Legacy-Floyd-Datei: {path}");
+                println!("Serialized-Floyd-Datei: {path}");
                 println!("Formatkennung: {}", header.format_version);
                 println!("Datums-/Versionsfeld: {}", header.serial);
                 println!("Dateityp: {}", header.kind.as_str());
@@ -227,15 +583,15 @@ fn main() {
                 println!("Hinweis: Das ist ein serialisiertes Spielmodell, kein normaler Floyd-Quelltext.");
             }
         }
-        // List the serialized legacy Floyd code-element registry.
+        // List the serialized serialized Floyd code-element registry.
         Some("tags") => {
             let category = args.get(2).map(String::as_str);
-            let entries = legacy_tags::CODE_TAGS
+            let entries = bytecode_tags::CODE_TAGS
                 .iter()
                 .filter(|entry| category.map(|c| c == entry.category).unwrap_or(true));
             println!(
-                "Legacy-Floyd-Codeelement-Register: {} bekannte Tags",
-                legacy_tags::CODE_TAGS.len()
+                "Serialized-Floyd-Codeelement-Register: {} bekannte Tags",
+                bytecode_tags::CODE_TAGS.len()
             );
             if let Some(category) = category {
                 println!("Kategorie: {category}");
@@ -250,12 +606,12 @@ fn main() {
                 usage();
                 process::exit(2);
             };
-            match legacy_tags::find_tag(code) {
+            match bytecode_tags::find_tag(code) {
                 Some(entry) => {
                     println!("{}  {}  ({})", entry.tag, entry.class_name, entry.category)
                 }
                 None => {
-                    eprintln!("Unbekannter Legacy-Floyd-CodeTag: {code}");
+                    eprintln!("Unbekannter Serialized-Floyd-CodeTag: {code}");
                     process::exit(1);
                 }
             }
@@ -435,7 +791,7 @@ fn main() {
             if path.to_ascii_lowercase().ends_with(".floydc")
                 || path.to_ascii_lowercase().ends_with(".floyds")
             {
-                eprintln!("{path}: serialisierte Legacy-Floyd-Datei; direkte Ausführung wird noch nicht unterstützt.");
+                eprintln!("{path}: serialisierte Serialized-Floyd-Datei; direkte Ausführung wird noch nicht unterstützt.");
                 process::exit(2);
             }
             let mut pp = preprocessor::Preprocessor::new();
@@ -502,7 +858,7 @@ fn main() {
             if path.to_ascii_lowercase().ends_with(".floydc")
                 || path.to_ascii_lowercase().ends_with(".floyds")
             {
-                eprintln!("{path}: verschlüsselte Legacy-Floyd-Spiel-/Speicherdatei. Bitte `floyd inspect {path}`, `floyd analyze {path}` oder `floyd decode {path}` verwenden; das ist kein Quelltext für `check`.");
+                eprintln!("{path}: verschlüsselte Serialized-Floyd-Spiel-/Speicherdatei. Bitte `floyd inspect {path}`, `floyd analyze {path}` oder `floyd decode {path}` verwenden; das ist kein Quelltext für `check`.");
                 process::exit(2);
             }
             let mut pp = preprocessor::Preprocessor::new();

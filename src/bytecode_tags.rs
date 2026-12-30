@@ -1,4 +1,4 @@
-//! Registry of the 100 serialized code-element tags used by the legacy runtime.
+//! Registry of the 100 serialized code-element tags used by the serialized runtime.
 //! This is a tag
 //! catalogue only; payload decoding is implemented separately per element.
 
@@ -512,7 +512,7 @@ pub const CODE_TAGS: &[CodeTag] = &[
     },
 ];
 
-/// Find the serialized legacy code-element description for a three-letter tag.
+/// Find the serialized serialized code-element description for a three-letter tag.
 pub fn find_tag(tag: &str) -> Option<&'static CodeTag> {
     CODE_TAGS.iter().find(|entry| entry.tag == tag)
 }

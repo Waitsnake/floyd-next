@@ -1,18 +1,18 @@
-//! Structural reader for the text payload used by legacy `.floydc` and `.floyds` files.
+//! Structural reader for the text payload used by serialized `.floydc` and `.floyds` files.
 //!
 //! This deliberately parses only the stable outer header and class directory. The
-//! remaining payload contains tagged, length/quote-delimited model data and compiled
+//! remaining payload contains tagged, length/quote-delimited model data and serialized
 //! code elements; it is not treated as source text.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LegacyFileKind {
+pub enum SerializedFileKind {
     Game,
     Save,
     Other(String),
 }
 
-impl LegacyFileKind {
-    /// Return the user-facing name of this serialized legacy file kind.
+impl SerializedFileKind {
+    /// Return the user-facing name of this serialized serialized file kind.
     pub fn as_str(&self) -> &str {
         match self {
             Self::Game => "game",
@@ -32,23 +32,23 @@ pub struct ClassRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LegacyHeader {
+pub struct SerializedHeader {
     pub format_version: u32,
     pub serial: String,
-    pub kind: LegacyFileKind,
+    pub kind: SerializedFileKind,
     pub lines_of_code: u64,
     pub declared_class_count: usize,
     pub classes: Vec<ClassRecord>,
     pub total_lines: usize,
 }
 
-impl LegacyHeader {
+impl SerializedHeader {
     /// Parse the textual header of a decoded `.floydc` or `.floyds` file.
     pub fn parse(text: &str) -> Result<Self, String> {
         let lines: Vec<&str> = text.lines().collect();
         if lines.len() < 5 {
             return Err(format!(
-                "Legacy-Datei ist unvollständig: {} statt mindestens 5 Kopfzeilen",
+                "Serialized-Datei ist unvollständig: {} statt mindestens 5 Kopfzeilen",
                 lines.len()
             ));
         }
@@ -58,9 +58,9 @@ impl LegacyHeader {
             .map_err(|_| format!("ungültige Formatkennung in Zeile 1: {:?}", lines[0]))?;
         let serial = lines[1].to_owned();
         let kind = match lines[2].trim() {
-            "game" => LegacyFileKind::Game,
-            "save" => LegacyFileKind::Save,
-            other => LegacyFileKind::Other(other.to_owned()),
+            "game" => SerializedFileKind::Game,
+            "save" => SerializedFileKind::Save,
+            other => SerializedFileKind::Other(other.to_owned()),
         };
         let lines_of_code = lines[3]
             .trim()
@@ -155,8 +155,8 @@ mod tests {
     fn parses_game_class_directory_and_inheritance() {
         let payload =
             "1\n20120215\ngame\n2644\n3\nverbs\nstdobject:-1!A\nstdcreature:0!A\nspieler:1!N\n";
-        let header = LegacyHeader::parse(payload).unwrap();
-        assert_eq!(header.kind, LegacyFileKind::Game);
+        let header = SerializedHeader::parse(payload).unwrap();
+        assert_eq!(header.kind, SerializedFileKind::Game);
         assert_eq!(header.lines_of_code, 2644);
         assert_eq!(header.classes.len(), 3);
         assert_eq!(header.classes[2].name, "spieler");
@@ -168,15 +168,15 @@ mod tests {
     fn recognizes_save_files() {
         let payload = "1\n20080224\nsave\n1663\n1\nfoo:-1!N\n";
         assert_eq!(
-            LegacyHeader::parse(payload).unwrap().kind,
-            LegacyFileKind::Save
+            SerializedHeader::parse(payload).unwrap().kind,
+            SerializedFileKind::Save
         );
     }
 
     #[test]
     fn rejects_wrong_class_count() {
         let payload = "1\nserial\ngame\n10\n2\nfoo:-1!N\n";
-        assert!(LegacyHeader::parse(payload)
+        assert!(SerializedHeader::parse(payload)
             .unwrap_err()
             .contains("Klassenverzeichnis unvollständig"));
     }

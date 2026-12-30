@@ -52,7 +52,7 @@ Implementierung muss diese Tags und ihre Feldreihenfolge explizit nachbilden.
 
 ## Historische Implementierungsgrenze in Floyd Next 0.8.0
 
-`legacy_format` validiert die fünf äußeren Felder und extrahiert das
+`serialized_format` validiert die fünf äußeren Felder und extrahiert das
 Klassenverzeichnis einschließlich Vererbungsbeziehungen. Es interpretiert noch
 keine Funktionskörper, Variablenwerte, Codeelemente oder Save-Zustände. Das ist
 absichtlich ein klar abgegrenzter erster Schritt und noch kein ausführbarer
@@ -68,15 +68,15 @@ The reader now follows the ordering observed in the original `Game.restore()` im
 3. Verb list: count followed by quote-terminated pattern, function ID, and flags.
 4. For each class: class declaration, six variable-category counts/names (and runtime values for concrete classes in saves), then function headers.
 5. Global function headers.
-6. Compiled class/function bodies and, for save files, additional runtime state.
+6. Serialized class/function bodies and, for save files, additional runtime state.
 
-`floyd analyze` currently parses and reports sections 1–5. It intentionally does not decode or print compiled statement bodies. The start line of the still-opaque body section is reported, so the next implementation stage can focus on the tagged code-element stream without losing the verified metadata boundary.
+`floyd analyze` currently parses and reports sections 1–5. It intentionally does not decode or print serialized statement bodies. The start line of the still-opaque body section is reported, so the next implementation stage can focus on the tagged code-element stream without losing the verified metadata boundary.
 
 ## Codeelement-Register (Floyd Next 0.10)
 
 The original `FloydData.CodeTag` table in the supplied JavaFloyd JAR contains
 exactly 100 serialized tags. Floyd Next now carries this table as a checked-in
-registry (`src/legacy_tags.rs`), preserving the original three-character tag,
+registry (`src/bytecode_tags.rs`), preserving the original three-character tag,
 Java class name, and broad category (statement, control-flow, expression,
 operator, or system-function). The `floyd tags` command lists the registry;
 `floyd tags expression` and the other category names filter it.
@@ -115,7 +115,7 @@ spiel.floydc
 spiel.images
 ```
 
-Der in `extra_docu/decompiled_javafloyd` erhaltene Code bestätigt diesen
+Der in `extra_docu/deserialized_javafloyd` erhaltene Code bestätigt diesen
 Mechanismus:
 
 - `FloydUI.openFloydFile()` erzeugt `new ImageFile(gamefilename)`.

@@ -89,6 +89,7 @@ pub fn render(input: &str, ansi: bool) -> String {
             "/i" => (Some("i"), true),
             "u" => (Some("u"), false),
             "/u" => (Some("u"), true),
+            "/" => (Some("b"), true),
             _ => (None, false),
         };
         if let Some(style) = style {
@@ -160,7 +161,7 @@ pub fn render_image(path: &Path, mode: ImageMode) -> io::Result<Vec<u8>> {
 /// JavaFloyd stores a serialized `Vector<ImageIcon>`. The ImageIcon custom
 /// serialization contains ARGB pixels, so we decode that stable part of the
 /// format and turn it into a normal PNG for terminal protocols.
-pub fn render_legacy_image(sidecar: &Path, index: i32, mode: ImageMode) -> io::Result<Vec<u8>> {
+pub fn render_format_image(sidecar: &Path, index: i32, mode: ImageMode) -> io::Result<Vec<u8>> {
     if index < 0 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -216,13 +217,13 @@ pub fn render_legacy_image(sidecar: &Path, index: i32, mode: ImageMode) -> io::R
 }
 
 #[derive(Debug)]
-struct LegacyImage {
+struct ImageData {
     width: u32,
     height: u32,
     argb: Vec<u32>,
 }
 
-fn decode_java_image(data: &[u8], wanted: usize) -> Option<LegacyImage> {
+fn decode_java_image(data: &[u8], wanted: usize) -> Option<ImageData> {
     // ImageIcon.writeObject() writes a TC_BLOCKDATA record containing width
     // and height, followed by a serialized int[] containing ARGB pixels.
     let mut found = 0;
@@ -267,7 +268,7 @@ fn decode_java_image(data: &[u8], wanted: usize) -> Option<LegacyImage> {
             for bytes in data[count_end..pixels_end].chunks_exact(4) {
                 argb.push(u32::from_be_bytes(bytes.try_into().ok()?));
             }
-            return Some(LegacyImage {
+            return Some(ImageData {
                 width,
                 height,
                 argb,
@@ -279,7 +280,7 @@ fn decode_java_image(data: &[u8], wanted: usize) -> Option<LegacyImage> {
     None
 }
 
-fn encode_png(image: &LegacyImage) -> Vec<u8> {
+fn encode_png(image: &ImageData) -> Vec<u8> {
     let mut raw = Vec::with_capacity((image.width as usize * 4 + 1) * image.height as usize);
     for row in image.argb.chunks(image.width as usize) {
         raw.push(0);
